@@ -17,6 +17,8 @@ import time
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent
 
+from .qq_official import adapt_event, is_official
+
 
 class MembershipMixin:
     JOIN_LLM_ANSWER_MAX_CHARS = 4000
@@ -502,6 +504,11 @@ class MembershipMixin:
         resolved["enabled"] = bool(resolved.get("enabled", True))
         return resolved
 
+    def _join_review_enabled(self, group_id: str, rule: dict) -> bool:
+        enabled = self._cfg("join_audit_enabled", False, group_id=group_id)
+        override = self._get_group_override(group_id, "join_audit_enabled")
+        return enabled and (override is not None or rule.get("enabled", True))
+
     # 同一加群申请（flag）在该时间内重复上报时只处理一次（Issue #94：协议端重复推送
     # request 事件时，插件会重复调用审核接口并在群里发两条相同的审核通知）。
     JOIN_REQUEST_DEDUP_SECONDS = 120.0
@@ -572,13 +579,11 @@ class MembershipMixin:
         sub_type = raw.get("sub_type", "add")
         if not group_id or not flag:
             return False
-        if not self._cfg("join_audit_enabled", False, group_id=group_id):
-            return False
         allowed, _reason = self._check_group_access(event)
         if not allowed:
             return False
         rule = self._resolve_join_rule(group_id)
-        if not rule.get("enabled", True):
+        if not self._join_review_enabled(group_id, rule):
             return False
         management_db = getattr(self, "_admin_db", None)
         management_blocked = (
@@ -599,6 +604,9 @@ class MembershipMixin:
                 comment,
                 "用户黑名单",
             )
+        if self._cfg_str("join_review_mode", "standard", group_id=group_id) == "ordinary":
+            client = await self._get_client(event) if is_official(event) else None
+            return bool(await self._admin_join.event_monitoring(adapt_event(event, client), rule))
         # Issue #41：所有匹配只针对用户实际填写的答案，剥离验证问题原文，
         # 避免问题里的词（如"你从哪里知道本群的"中的"群"）被误判为用户输入
         answer = self._extract_join_answer(comment).strip()

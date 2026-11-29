@@ -28,7 +28,6 @@ def load_class(filename, name, namespace=None):
         type_ignores=[],
     )
     env = namespace or {}
-    env.setdefault("adapt_event", lambda event: event)
     exec(compile(ast.fix_missing_locations(module), filename, "exec"), env)
     return env[name]
 
@@ -99,7 +98,11 @@ class MergedDispatchTests(unittest.IsolatedAsyncioTestCase):
         cls = load_class(
             "main.py",
             "Main",
-            {"perm_manager": manager, "PermLevel": types.SimpleNamespace(ADMIN=2)},
+            {
+                "perm_manager": manager,
+                "PermLevel": types.SimpleNamespace(ADMIN=2),
+                "adapt_event": lambda event: event,
+            },
         )
         obj = cls.__new__(cls)
         obj._admin_join = types.SimpleNamespace(event_monitoring=AsyncMock())
@@ -130,14 +133,14 @@ class MergedDispatchTests(unittest.IsolatedAsyncioTestCase):
         await obj.admin_event_monitoring(object())
         obj._admin_join.event_monitoring.assert_not_awaited()
 
-    async def test_disabled_ai_review_keeps_legacy_review_available(self):
+    async def test_legacy_listener_leaves_requests_to_the_shared_entry_point(self):
         obj, _ = self.make_main()
         obj.config = {"disclaimer_agreed": True}
         obj._get_raw_event = lambda e: {"post_type": "request", "group_id": "10000"}
         obj._cfg = lambda *a, **kw: False
         event = object()
         await obj.admin_event_monitoring(event)
-        obj._admin_join.event_monitoring.assert_awaited_once_with(event)
+        obj._admin_join.event_monitoring.assert_not_awaited()
 
     async def test_membership_notices_keep_welcome_and_leave_processing(self):
         obj, _ = self.make_main()
@@ -181,6 +184,137 @@ class MergedDispatchTests(unittest.IsolatedAsyncioTestCase):
         result = [x async for x in obj.admin_reset_config(event, "20000")]
         self.assertIn("跨群", result[0])
         obj._admin_db.reset_to_default.assert_not_awaited()
+
+    async def test_join_commands_write_the_shared_group_rule(self):
+        obj, _ = self.make_main()
+        rule = {
+            "accept_keywords": ["old"],
+            "reject_keywords": ["blocked"],
+            "default_action": "reject",
+            "reject_reason": "existing reason",
+            "enabled": True,
+        }
+        obj._resolve_join_rule = lambda _group: dict(rule)
+        obj._join_review_enabled = lambda _group, _rule: False
+        obj._invalidate_group_cfg_cache = lambda _group: None
+        writes = []
+        obj._storage = types.SimpleNamespace(
+            get_join_audit_rule=lambda _group: dict(rule),
+            save_join_audit_rule=lambda *args: writes.append(args),
+            set_group_config=lambda *args: writes.append(args),
+        )
+        obj.admin_handle_join_review.__globals__["parse_bool"] = (
+            lambda value, default=None: {"开": True, "关": False}.get(value, default)
+        )
+        event = types.SimpleNamespace(
+            message_str="进群白词 =allow another",
+            get_group_id=lambda: "123",
+            send=AsyncMock(),
+            plain_result=str,
+        )
+        await obj.admin_handle_accept_words(event)
+        await obj.admin_handle_join_review(event, "关")
+        self.assertEqual(writes, [
+            ("123", ["=allow", "another"], ["blocked"], "reject", "existing reason", True),
+            ("123", "join_audit_enabled", "false"),
+        ])
+
+
+class SharedJoinLevelTests(unittest.IsolatedAsyncioTestCase):
+    async def test_command_override_applies_to_both_review_modes(self):
+        from test_group_policy_revision import _ProfileClient
+        from test_membership_api_result import _Event, _Harness, utilities
+
+        class Storage:
+            def __init__(self):
+                self.groups = {}
+
+            def get_group_configs(self, group_id):
+                return dict(self.groups.get(group_id, {}))
+
+            def set_group_config(self, group_id, key, value):
+                self.groups.setdefault(group_id, {})[key] = value
+
+        ai = _Harness()
+        ai.config["join_min_qq_level"] = 8
+        ai._config_schema = {}
+        ai._storage = Storage()
+        ai._cfg_int = types.MethodType(utilities.UtilitiesMixin._cfg_int, ai)
+        main = object.__new__(load_class("main.py", "Main"))
+        main._storage = ai._storage
+        main._cfg_int = ai._cfg_int
+        main._invalidate_group_cfg_cache = ai._invalidate_group_cfg_cache
+        event = types.SimpleNamespace(
+            get_group_id=lambda: "123",
+            send=AsyncMock(),
+            plain_result=str,
+        )
+
+        legacy_db = types.SimpleNamespace(
+            get=AsyncMock(
+                side_effect=lambda _group, key, default=None: {
+                    "join_min_level": 30,
+                    "join_accept_words": ["different legacy list"],
+                }.get(key, default)
+            )
+        )
+        legacy_cls = load_class("admin/core/join_handle.py", "JoinHandle")
+        legacy = legacy_cls(
+            None, legacy_db,
+            lambda gid: ai._cfg_int("join_min_qq_level", group_id=gid),
+            ai._join_keyword_hit,
+        )
+        rule = {"accept_keywords": ["=allow"], "reject_keywords": []}
+
+        for override, level, expected in ((None, 7, False), (None, 8, True), (15, 8, False)):
+            with self.subTest(override=override, level=level):
+                if override is not None:
+                    await main.admin_handle_join_min_level(event, override)
+                legacy_decision, _ = await legacy.should_approve(
+                    "123", "456", "allow", level, rule=rule
+                )
+                self.assertIs(legacy_decision, expected)
+                client = _ProfileClient(level)
+                event_for_ai = _Event(client)
+                self.assertTrue(
+                    await ai._complete_group_request(
+                        event_for_ai, "flag", "add", True, "", "123", "456", "allow", "accepted"
+                    )
+                )
+                self.assertIs(client.calls[-1][1]["approve"], expected)
+        await main.admin_handle_join_min_level(event, -1)
+        self.assertEqual(ai._cfg_int("join_min_qq_level", group_id="123"), 15)
+        self.assertIsNone((await legacy.should_approve("123", "456", "allow", rule=rule))[0])
+        self.assertEqual(ai._cfg_int("join_min_qq_level", group_id="456"), 8)
+
+    async def test_shared_switch_controls_ordinary_review_and_supplies_its_rules(self):
+        from test_membership_api_result import _Client, _Event, _Harness
+
+        harness = _Harness()
+        harness.str_values["join_review_mode"] = "ordinary"
+        harness.cfg_values["join_audit_enabled"] = False
+        ordinary = AsyncMock(return_value=True)
+        harness._admin_join = types.SimpleNamespace(event_monitoring=ordinary)
+        event = _Event(_Client({"status": "ok", "retcode": 0}))
+        self.assertFalse(await harness._handle_group_request(event))
+        ordinary.assert_not_awaited()
+        harness.cfg_values["join_audit_enabled"] = True
+        self.assertTrue(await harness._handle_group_request(event))
+        ordinary.assert_awaited_once_with(event, harness._resolve_join_rule("123"))
+
+
+class SpamBanConfigTests(unittest.IsolatedAsyncioTestCase):
+    async def test_spam_command_reads_and_writes_only_the_spam_duration(self):
+        cls = load_class("admin/core/banpro_handel.py", "BanproHandle")
+        obj = cls.__new__(cls)
+        obj.db = types.SimpleNamespace(set=AsyncMock(), get=AsyncMock(return_value=42))
+        event = types.SimpleNamespace(
+            get_group_id=lambda: "123", send=AsyncMock(), plain_result=str,
+        )
+        await obj.handle_spamming_ban_time(event, 42)
+        await obj.handle_spamming_ban_time(event, None)
+        obj.db.set.assert_awaited_once_with("123", "spamming_ban_time", 42)
+        obj.db.get.assert_awaited_once_with("123", "spamming_ban_time", 0)
 
 
 class RegistrationTests(unittest.TestCase):

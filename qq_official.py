@@ -416,11 +416,7 @@ async def poll_requests(plugin):
             continue
         if not plugin._cfg("enabled", True, group_id=gid):
             continue
-        ai_review = plugin._cfg(
-            "join_audit_enabled", False, group_id=gid
-        ) and plugin._resolve_join_rule(gid).get("enabled", True)
-        legacy_review = await plugin._admin_db.get(gid, "join_switch", False)
-        if not ai_review and not legacy_review:
+        if not plugin._join_review_enabled(gid, plugin._resolve_join_rule(gid)):
             continue
         client = await plugin._client_for_group(gid)
         if not isinstance(client, OfficialClient):
@@ -483,15 +479,8 @@ async def poll_requests(plugin):
                         )
 
                     event.send = send_notice
-                    if ai_review:
-                        if await plugin._handle_group_request(event):
-                            notified[flag] = time.monotonic()
-                    else:
-                        handled = await plugin._admin_join.event_monitoring(
-                            adapt_event(event, client)
-                        )
-                        if handled:
-                            notified[flag] = time.monotonic()
+                    if await plugin._handle_group_request(event):
+                        notified[flag] = time.monotonic()
                 cursor = data.get("next_cursor", "")
                 if not cursor:
                     break

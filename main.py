@@ -966,7 +966,12 @@ class Main(
         self._admin_recall = RecallHandle(self._admin_cfg, self._admin_db)
         self._admin_notice = NoticeHandle(self, self._admin_cfg)
         self._admin_banpro = BanproHandle(self._admin_cfg, self._admin_db)
-        self._admin_join = JoinHandle(self._admin_cfg, self._admin_db)
+        self._admin_join = JoinHandle(
+            self._admin_cfg,
+            self._admin_db,
+            lambda group_id: self._cfg_int("join_min_qq_level", group_id=group_id),
+            self._join_keyword_hit,
+        )
         self._admin_member = MemberHandle(self)
         self._admin_file = FileHandle(self._admin_cfg)
         self._admin_curfew = CurfewHandle(self.context, self._admin_cfg)
@@ -977,8 +982,38 @@ class Main(
 
     async def _initialize_management(self):
         await self._admin_db.init()
+        self._migrate_legacy_join_review()
         await self._admin_curfew.initialize()
         perm_manager.refresh(self._admin_cfg, self._admin_db, host=self)
+
+    def _migrate_legacy_join_review(self):
+        """Keep groups that previously relied on ordinary join review enabled."""
+        marker = "shared_join_review_settings_v1"
+        if self._storage.get_meta(marker):
+            return
+        groups = set(self._admin_db.list_group_ids()) | self._group_white_set
+        groups.update(self._storage.list_configured_groups())
+        groups.update(row["group_id"] for row in self._storage.list_join_audit_rules())
+        for group_id in sorted(groups - {"", "default"}):
+            if group_id in self._group_black_set or (
+                self._group_white_set and group_id not in self._group_white_set
+            ):
+                continue
+            rule = self._resolve_join_rule(group_id)
+            enabled = self._cfg("join_audit_enabled", False, group_id=group_id)
+            if enabled and rule["enabled"]:
+                continue
+            old = self._admin_db.legacy_join_settings(group_id, self._admin_cfg.default)
+            if old.get("join_switch"):
+                self._storage.save_join_audit_rule(
+                    group_id, old.get("join_accept_words") or [],
+                    old.get("join_reject_words") or [], rule["default_action"], rule["reject_reason"],
+                    use_ordinary_mode=True,
+                )
+            elif enabled and self._get_group_override(group_id, "join_audit_enabled") is not None:
+                self._storage.set_group_config(group_id, "join_audit_enabled", "false")
+            self._invalidate_group_cfg_cache(group_id)
+        self._storage.set_meta(marker, "1")
 
     async def _terminate_management(self):
         await self._admin_curfew.stop_all_tasks()
@@ -1213,10 +1248,14 @@ class Main(
     async def admin_handle_spamming_ban_time(
         self, event: AiocqhttpMessageEvent, time: int | None = None
     ):
-        """刷屏禁言 <秒数>, 设为 0 表示关闭禁词检测"""
+        """刷屏禁言 <秒数>，设为 0 表示关闭刷屏禁言。"""
         await self._admin_banpro.handle_spamming_ban_time(event, time)
 
-    @filter.platform_adapter_type(filter.PlatformAdapterType.AIOCQHTTP | filter.PlatformAdapterType.QQOFFICIAL | filter.PlatformAdapterType.QQOFFICIAL_WEBHOOK)
+    @filter.platform_adapter_type(
+        filter.PlatformAdapterType.AIOCQHTTP
+        | filter.PlatformAdapterType.QQOFFICIAL
+        | filter.PlatformAdapterType.QQOFFICIAL_WEBHOOK
+    )
     @filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE)
     async def admin_spamming_ban(self, event: AiocqhttpMessageEvent):
         event = adapt_event(event)
@@ -1271,20 +1310,45 @@ class Main(
     async def admin_handle_join_review(
         self, event: AiocqhttpMessageEvent, mode: str | bool | None = None
     ):
-        """进群审核 开/关，所有进群审核功能的总开关"""
-        await self._admin_join.handle_join_review(event, mode)
+        """查看或修改本群的入群审核总开关。"""
+        group_id = str(event.get_group_id())
+        if mode is not None:
+            enabled = parse_bool(mode, default=None)
+            if enabled is None:
+                await event.send(event.plain_result("用法：进群审核 开/关"))
+                return
+            self._storage.set_group_config(group_id, "join_audit_enabled", str(enabled).lower())
+            self._invalidate_group_cfg_cache(group_id)
+        rule = self._resolve_join_rule(group_id)
+        status = "开启" if self._join_review_enabled(group_id, rule) else "关闭"
+        await event.send(event.plain_result(f"本群进群审核：{status}"))
 
     @filter.command("进群白词")
     @perm_required(PermLevel.ADMIN, perm_key="join")
     async def admin_handle_accept_words(self, event: AiocqhttpMessageEvent):
         """设置/查看自动批准进群的关键词（空格隔开，无参数表示查看）"""
-        await self._admin_join.handle_accept_words(event)
+        await self._join_rule_words_command(event, "accept_keywords", "进群白词")
 
     @filter.command("进群黑词")
     @perm_required(PermLevel.ADMIN, perm_key="join")
     async def admin_handle_reject_words(self, event: AiocqhttpMessageEvent):
         """设置/查看进群黑名单关键词（空格隔开，无参数表示查看）"""
-        await self._admin_join.handle_reject_words(event)
+        await self._join_rule_words_command(event, "reject_keywords", "进群黑词")
+
+    async def _join_rule_words_command(self, event, key: str, label: str):
+        """Edit the same group rule shown in the admission dashboard."""
+        group_id = str(event.get_group_id())
+        raw = event.message_str.partition(" ")[2].strip()
+        rule = self._resolve_join_rule(group_id)
+        if raw:
+            rule = self._storage.get_join_audit_rule(group_id) or rule
+            rule[key] = [] if raw == "清空" else raw.split()
+            self._storage.save_join_audit_rule(
+                group_id, rule["accept_keywords"], rule["reject_keywords"],
+                rule["default_action"], rule["reject_reason"], rule["enabled"],
+            )
+        words = " ".join(rule[key]) or "（未设置）"
+        await event.send(event.plain_result(f"本群{label}：{words}"))
 
     @filter.command("未命中驳回")
     @perm_required(PermLevel.ADMIN, perm_key="join")
@@ -1299,8 +1363,27 @@ class Main(
     async def admin_handle_join_min_level(
         self, event: AiocqhttpMessageEvent, level: int | None = None
     ):
-        """设置/查看本群进群等级门槛，（0表示不限制，无参数表示查看）"""
-        await self._admin_join.handle_join_min_level(event, level)
+        """设置或查看本群共用的入群最低 QQ 等级（0 表示取消等级限制）。"""
+        group_id = str(event.get_group_id())
+        if level is not None:
+            if level < 0:
+                await event.send(event.plain_result("入群最低 QQ 等级不能小于 0。"))
+                return
+            self._storage.set_group_config(group_id, "join_min_qq_level", str(level))
+            self._invalidate_group_cfg_cache(group_id)
+            message = (
+                f"本群入群最低 QQ 等级已设为 {level} 级。"
+                if level
+                else "已解除本群入群等级限制。"
+            )
+        else:
+            current = self._cfg_int("join_min_qq_level", group_id=group_id)
+            message = (
+                f"本群入群最低 QQ 等级为 {current} 级。"
+                if current
+                else "本群入群等级不限。"
+            )
+        await event.send(event.plain_result(message))
 
     @filter.command("进群次数")
     @perm_required(PermLevel.ADMIN, perm_key="join")
@@ -1362,22 +1445,16 @@ class Main(
         """退群拉黑 开/关, 拉黑后下次进群直接自动拒绝"""
         await self._admin_join.handle_leave_block(event, mode)
 
-    @filter.platform_adapter_type(filter.PlatformAdapterType.AIOCQHTTP | filter.PlatformAdapterType.QQOFFICIAL | filter.PlatformAdapterType.QQOFFICIAL_WEBHOOK)
+    @filter.platform_adapter_type(
+        filter.PlatformAdapterType.AIOCQHTTP
+        | filter.PlatformAdapterType.QQOFFICIAL
+        | filter.PlatformAdapterType.QQOFFICIAL_WEBHOOK
+    )
     @filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE)
     async def admin_event_monitoring(self, event: AiocqhttpMessageEvent):
         event = adapt_event(event)
         raw = self._get_raw_event(event) or {}
-        if (
-            raw.get("post_type") == "request"
-            and self.config.get("disclaimer_agreed", False)
-            and self._cfg(
-                "join_audit_enabled", False, group_id=str(raw.get("group_id", ""))
-            )
-            and self._check_group_access(event)[0]
-            and self._resolve_join_rule(str(raw.get("group_id", ""))).get(
-                "enabled", True
-            )
-        ):
+        if raw.get("post_type") != "notice":
             return
         await self._admin_join.event_monitoring(event)
 

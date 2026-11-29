@@ -1,4 +1,5 @@
-from ...qq_official import action_id, is_official, raw_event
+from collections.abc import Callable
+
 from aiocqhttp import CQHttp
 
 from astrbot.api import logger
@@ -7,15 +8,24 @@ from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_message_event import (
     AiocqhttpMessageEvent,
 )
 
+from ...qq_official import action_id, is_official, raw_event
 from ..config import PluginConfig
 from ..data import QQAdminDB
 from ..utils import get_nickname, get_reply_message_str, parse_bool
 
 
 class JoinHandle:
-    def __init__(self, config: PluginConfig, db: QQAdminDB):
+    def __init__(
+        self,
+        config: PluginConfig,
+        db: QQAdminDB,
+        minimum_qq_level: Callable[[str], int],
+        keyword_hit: Callable[[str, str], bool],
+    ):
         self.cfg = config
         self.db = db
+        self.minimum_qq_level = minimum_qq_level
+        self.keyword_hit = keyword_hit
         self._fail: dict[str, int] = {}
 
     async def _send_admin(self, client: CQHttp, message: str):
@@ -26,40 +36,6 @@ class JoinHandle:
                 logger.error(f"无法发送消息给bot管理员：{e}")
 
     # -----------修改配置-----------------
-
-    async def handle_join_review(
-        self, event: AiocqhttpMessageEvent, mode_str: str | bool | None
-    ):
-        gid = event.get_group_id()
-        mode = parse_bool(mode_str)
-        if isinstance(mode, bool):
-            await self.db.set(gid, "join_switch", mode)
-            await event.send(event.plain_result(f"本群进群审核：{mode}"))
-        else:
-            status = await self.db.get(gid, "join_switch")
-            await event.send(event.plain_result(f"本群进群审核：{status}"))
-
-    async def handle_accept_words(self, event: AiocqhttpMessageEvent):
-        gid = event.get_group_id()
-        raw = event.message_str.partition(" ")[2]
-        if raw:
-            words = raw.split()
-            await self.db.set(gid, "join_accept_words", words)
-            await event.send(event.plain_result(f"本群进群白词已设为：{words}"))
-        else:
-            words = await self.db.get(gid, "join_accept_words", [])
-            await event.send(event.plain_result(f"本群进群白词：{words}"))
-
-    async def handle_reject_words(self, event: AiocqhttpMessageEvent):
-        gid = event.get_group_id()
-        raw = event.message_str.partition(" ")[2]
-        if raw:
-            words = raw.split()
-            await self.db.set(gid, "join_reject_words", words)
-            await event.send(event.plain_result(f"本群进群黑词已设为：{words}"))
-        else:
-            words = await self.db.get(gid, "join_reject_words", [])
-            await event.send(event.plain_result(f"本群进群黑词：{words}"))
 
     async def handle_no_match_reject(
         self, event: AiocqhttpMessageEvent, mode_str: str | bool | None
@@ -72,22 +48,6 @@ class JoinHandle:
         else:
             status = await self.db.get(gid, "join_no_match_reject")
             await event.send(event.plain_result(f"本群未命中白词驳回：{status}"))
-
-    async def handle_join_min_level(
-        self, event: AiocqhttpMessageEvent, level: int | None
-    ):
-        gid = event.get_group_id()
-        if isinstance(level, int):
-            await self.db.set(gid, "join_min_level", level)
-            msg = (
-                f"本群进群等级门槛已设为：{level} 级"
-                if level > 0
-                else "已解除本群的进群等级限制"
-            )
-            await event.send(event.plain_result(msg))
-        else:
-            level = await self.db.get(gid, "join_min_level")
-            await event.send(event.plain_result(f"本群进群等级门槛: {level} 级"))
 
     async def handle_join_max_time(
         self, event: AiocqhttpMessageEvent, time: int | None
@@ -195,6 +155,8 @@ class JoinHandle:
         uid: str,
         comment: str | None = None,
         user_level: int | None = None,
+        *,
+        rule: dict,
     ) -> tuple[bool | None, str]:
         """判断是否让该用户入群，返回原因"""
         # 1.黑名单用户
@@ -203,7 +165,7 @@ class JoinHandle:
             return False, "黑名单用户"
 
         # 2.QQ等级过低
-        min_level = await self.db.get(gid, "join_min_level")
+        min_level = self.minimum_qq_level(gid)
         if min_level > 0 and user_level is not None and user_level < min_level:
             return False, f"QQ等级过低({user_level}<{min_level})"
 
@@ -215,16 +177,16 @@ class JoinHandle:
 
             lower_comment = comment.lower()
             # 3.命中进群黑词
-            rkws = await self.db.get(gid, "join_reject_words", [])
-            if any(rk.lower() in lower_comment for rk in rkws):
+            if any(self.keyword_hit(word, lower_comment) for word in rule["reject_keywords"]):
                 if await self.db.get(gid, "reject_word_block", False):
                     await self.db.add(gid, "block_ids", uid)
                     return False, "命中进群黑词，已拉黑"
                 return False, "命中进群黑词"
 
             # 4.命中进群白词
-            akws = await self.db.get(gid, "join_accept_words", [])
-            if akws and any(ak.lower() in lower_comment for ak in akws):
+            if any(self.keyword_hit(word, lower_comment) for word in rule["accept_keywords"]):
+                if min_level > 0 and user_level is None:
+                    return None, "QQ等级未知或隐藏，需人工确认"
                 return True, "命中进群白词"
 
         # 5.最大失败次数（考虑到只是防爆破，存内存里足矣，重启清零）
@@ -245,7 +207,7 @@ class JoinHandle:
 
     # ---------处理事件-----------------
 
-    async def event_monitoring(self, event: AiocqhttpMessageEvent):
+    async def event_monitoring(self, event: AiocqhttpMessageEvent, rule: dict | None = None):
         """监听进群/退群事件"""
         raw = raw_event(event)
         if not isinstance(raw, dict):
@@ -261,22 +223,27 @@ class JoinHandle:
             and raw.get("request_type") == "group"
             and raw.get("sub_type") == "add"
         ):
-            # 进群审核总开关
-            if not await self.db.get(gid, "join_switch"):
+            if rule is None:
                 return
             comment = raw.get("comment")
             flag = raw.get("flag", "")
-            info = {} if is_official(event) else await client.get_stranger_info(user_id=action_id(event, uid))
+            info = {}
+            if not is_official(event):
+                try:
+                    profile = await client.get_stranger_info(user_id=action_id(event, uid))
+                    if isinstance(profile, dict):
+                        info = profile
+                except Exception:
+                    logger.warning(
+                        "Could not read QQ profile for join request", exc_info=True
+                    )
             nickname = info.get("nickname") or raw.get("username") or "未知昵称"
-            if info.get("isHideQQLevel"):
-                level = None
-            else:
-                level = info.get("qqLevel") or info.get("level")
+            value = info.get("qqLevel", info.get("qq_level", info.get("level")))
+            hidden = parse_bool(info.get("isHideQQLevel", False))
+            level = int(value) if not hidden and str(value).isdecimal() else None
 
             # 判断是否通过
-            approve, reason = await self.should_approve(gid, uid, comment, level)
-            if approve is True and is_official(event) and await self.db.get(gid, "join_min_level", 0) > 0:
-                approve, reason = None, "官方平台无法查询真实QQ等级，需人工确认"
+            approve, reason = await self.should_approve(gid, uid, comment, level, rule=rule)
             # 清理缓存
             if approve is True:
                 self._fail.pop(f"{gid}_{uid}", None)
@@ -291,7 +258,7 @@ class JoinHandle:
                         reason="" if approve else reason,
                     )
                     if not approve and reason == "黑名单用户":
-                        return
+                        return True
                     approve_msg = f"自动{'批准' if approve else '驳回'}：{reason}"
                 except Exception as e:
                     logger.warning(f"set_group_add_request failed: {e}")
@@ -308,6 +275,8 @@ class JoinHandle:
                 notice += f"\n{comment}"
             if approve_msg:
                 notice += f"\n{approve_msg}"
+            elif reason != "人工审核":
+                notice += f"\n{reason}"
 
             group_config = self.db.get_group_snapshot(gid)
             if group_config.get("admin_audit", self.cfg.admin_audit):

@@ -661,10 +661,17 @@
     "hint": "开启后允许使用 /群统计 查看群成员数量与管理员统计"
   },
   "join_audit_enabled": {
-    "description": "入群自动审核开关（F1）",
+    "description": "入群自动审核总开关",
     "type": "bool",
     "default": false,
-    "hint": "开启后自动处理加群申请：显式拒绝词优先，通过词可放行；违禁词库候选在未开启入群 LLM 时直接拒绝，开启后交由 LLM 二审；其余按默认动作"
+    "hint": "智能和普通审核共用。可在「多群配置」覆盖，群内也可用「进群审核 开/关」设置本群。"
+  },
+  "join_review_mode": {
+    "description": "入群审核模式",
+    "type": "string",
+    "default": "standard",
+    "options": ["standard", "ordinary"],
+    "hint": "standard 为主审核，可选 AI；ordinary 为普通审核，沿用原有尝试次数规则。两种模式共用总开关、通过词、拒绝词和等级门槛。"
   },
   "join_audit_notify": {
     "description": "入群审核结果群内通知",
@@ -673,13 +680,13 @@
     "hint": "开启后自动审核通过/拒绝时在群内发送通知消息"
   },
   "join_accept_keywords": {
-    "description": "入群-自动通过关键词",
+    "description": "入群-默认通过关键词",
     "type": "list",
     "default": [],
     "hint": "申请验证消息命中任一关键词即自动通过（按群细化请用 WebUI 规则）。默认为包含匹配；以 = 开头为精确匹配，如 =原神 要求答案恰好是「原神」"
   },
   "join_reject_keywords": {
-    "description": "入群-自动拒绝关键词",
+    "description": "入群-默认拒绝关键词",
     "type": "list",
     "default": [],
     "hint": "申请验证消息命中任一关键词即自动拒绝。默认为包含匹配（填 1 会误伤「纪元1800」）；以 = 开头为精确匹配，如 =1 只拒绝答案恰好是「1」的申请"
@@ -949,10 +956,10 @@
     "hint": "仍须通过QQ等级门槛；不会绕过黑名单和拒绝规则。"
   },
   "join_min_qq_level": {
-    "description": "自动通过要求的最低QQ等级",
+    "description": "入群最低 QQ 等级",
     "type": "int",
     "default": 0,
-    "hint": "0关闭。等级隐藏、未知或查询失败时转人工，不自动放行。"
+    "hint": "AI 审核和普通审核共用。可在多群配置中覆盖，或用群内的「进群等级」指令修改。设为 0 不限制。等级未知时，原本可自动通过的申请转人工。"
   },
   "moderation_notify_private_enabled": {
     "description": "违规处理后私聊通知管理员",
@@ -975,7 +982,7 @@
   "management": {
     "type": "object",
     "description": "群管理与权限",
-    "hint": "手动指令、分群权限、欢迎语、宵禁与群文件。AI 入群审核在主审核设置中配置。",
+    "hint": "入群审核开关和等级在插件主配置或「多群配置」中设置。白词和黑词在插件面板的「入群审核」中设置。",
     "items": {
       "default": {
         "description": "默认群配置",
@@ -983,23 +990,6 @@
         "obvious_hint": true,
         "type": "object",
         "items": {
-          "join_switch": {
-            "description": "进群审核",
-            "hint": "开启后，进群退群模块的功能才会在当前群聊生效，群主、群管理可用命令 “进群审核 开/关” 为当前群聊设置",
-            "type": "bool",
-            "default": false
-          },
-          "join_min_level": {
-            "description": "进群等级门槛",
-            "hint": "当申请人的QQ等级低于此值时，自动拒绝进群申请。设为0表示不启用此功能。可通过群内命令为当前群聊设置",
-            "type": "int",
-            "slider": {
-              "min": 0,
-              "max": 100,
-              "step": 1
-            },
-            "default": 8
-          },
           "join_max_time": {
             "description": "进群最大尝试次数",
             "hint": "当用户申请进行的次数超过此值时，自动拒绝进群申请。可通过群内命令为当前群聊设置",
@@ -1010,24 +1000,6 @@
               "step": 1
             },
             "default": 0
-          },
-          "join_accept_words": {
-            "description": "进群白词",
-            "hint": "用户申请加群时, 若进群答案中包含这些关键词，则自动通过申请",
-            "type": "list",
-            "default": [
-              "白词1",
-              "白词2"
-            ]
-          },
-          "join_reject_words": {
-            "description": "进群黑词",
-            "hint": "用户申请加群时, 若进群答案中包含这些关键词，则自动拒绝申请",
-            "type": "list",
-            "default": [
-              "黑词1",
-              "黑词2"
-            ]
           },
           "join_no_match_reject": {
             "description": "自动拒绝未命中白词的进群申请",

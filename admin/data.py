@@ -17,11 +17,7 @@ class QQAdminDB:
 
     # ====================== 字段中英文映射 ======================
     FIELD_MAP = {
-        "join_switch": "进群审核",
-        "join_min_level": "进群等级门槛",
         "join_max_time": "进群尝试次数",
-        "join_accept_words": "进群白词",
-        "join_reject_words": "进群黑词",
         "join_no_match_reject": "未中白词拒绝",
         "reject_word_block": "命中黑词拉黑",
         "block_ids": "进群黑名单",
@@ -37,6 +33,7 @@ class QQAdminDB:
 
     REVERSE_FIELD_MAP = {v: k for k, v in FIELD_MAP.items()}
     FOLLOW_DEFAULT_MARKER = "__follow_default__"
+    RETIRED_JOIN_KEYS = {"join_min_level", "join_switch", "join_accept_words", "join_reject_words"}
 
     # ================================================================
 
@@ -74,7 +71,9 @@ class QQAdminDB:
             async with self._conn.execute("SELECT group_id, data FROM groups;") as cur:
                 async for row in cur:
                     try:
-                        self._cache[row["group_id"]] = json.loads(row["data"])
+                        group_config = json.loads(row["data"])
+                        group_config.pop("join_min_level", None)
+                        self._cache[row["group_id"]] = group_config
                     except Exception:
                         logger.exception("解析 group 数据失败: %s", row["group_id"])
 
@@ -101,7 +100,7 @@ class QQAdminDB:
         return {
             key: copy.deepcopy(value)
             for key, value in data.items()
-            if key != self.FOLLOW_DEFAULT_MARKER
+            if key != self.FOLLOW_DEFAULT_MARKER and key not in self.RETIRED_JOIN_KEYS
         }
 
     def _is_follow_default_data(self, data: dict | None) -> bool:
@@ -125,6 +124,11 @@ class QQAdminDB:
 
     def is_group_follow_default(self, gid: str) -> bool:
         return self._is_follow_default_data(self._cache.get(gid))
+
+    def legacy_join_settings(self, gid: str, defaults: dict) -> dict:
+        """Read pre-merge settings for the one-time admission migration."""
+        raw = self._cache.get(gid, {})
+        return {key: raw.get(key, defaults.get(key)) for key in self.RETIRED_JOIN_KEYS}
 
     def _build_explicit_group_record(self, data: dict | None = None) -> dict:
         base = copy.deepcopy(data if data is not None else self.default_cfg)

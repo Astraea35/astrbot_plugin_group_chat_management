@@ -1089,7 +1089,8 @@ class SQLiteStorage(ModerationReviewStorageMixin, GroupStorageMixin):
         ]
 
     def save_join_audit_rule(self, group_id: str, accept_keywords: List[str], reject_keywords: List[str],
-                             default_action: str = "manual", reject_reason: str = "", enabled: bool = True) -> None:
+                             default_action: str = "manual", reject_reason: str = "", enabled: bool = True,
+                             *, use_ordinary_mode: bool = False) -> None:
         with self._connect() as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO join_audit_rules("
@@ -1104,6 +1105,11 @@ class SQLiteStorage(ModerationReviewStorageMixin, GroupStorageMixin):
                     1 if enabled else 0,
                 ),
             )
+            if use_ordinary_mode:
+                conn.executemany(
+                    "INSERT OR REPLACE INTO group_configs(group_id, key, value) VALUES(?, ?, ?)",
+                    [(str(group_id), "join_review_mode", "ordinary"), (str(group_id), "join_audit_enabled", "true")],
+                )
             conn.commit()
 
     def delete_join_audit_rule(self, group_id: str) -> bool:

@@ -195,8 +195,11 @@ class PluginConfig(ConfigNode):
         return min(max(seconds, 0), 2592000)
 
     def build_group_default_config(self) -> dict[str, Any]:
+        default = dict(self.default)
+        for key in ("join_min_level", "join_switch", "join_accept_words", "join_reject_words"):
+            default.pop(key, None)
         return {
-            **self.default,
+            **default,
             "admin_audit": self.admin_audit,
             "random_ban_time": self.random_ban_time,
             "vote_ban": {

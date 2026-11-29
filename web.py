@@ -200,6 +200,7 @@ class WebMixin:
             "combine_detect_count": (2, 20),
             "combine_detect_window_seconds": (5, 600),
             "llm_max_concurrency": (1, 32),
+            "join_min_qq_level": (0, None),
             "join_llm_web_search_max_queries": (1, 3),
             "kick_recall_count": (1, 50),
             "card_sync_interval": (30, 3600),
@@ -2285,7 +2286,7 @@ class WebMixin:
             if default_action not in ("manual", "accept", "reject"):
                 default_action = "manual"
             reject_reason = str(data.get("reject_reason", ""))
-            enabled = self._parse_bool(data.get("enabled", True), True)
+            enabled = self._resolve_join_rule(group_id)["enabled"]
             self._storage.save_join_audit_rule(
                 group_id,
                 [str(x).strip() for x in accept if str(x).strip()],
@@ -2607,6 +2608,8 @@ class WebMixin:
         "appeal_at_template": "申诉",
         "auto_unban_enabled": "定时解禁", "auto_unban_permanent_hours": "定时解禁",
         "join_audit_enabled": "入群审核", "join_reject_use_lexicon": "入群审核",
+        "join_review_mode": "入群审核",
+        "join_min_qq_level": "入群审核",
         "join_llm_moderation_enabled": "入群审核", "join_llm_custom_prompt": "入群审核",
         "join_llm_web_search_enabled": "入群审核",
         "join_llm_web_search_max_queries": "入群审核",
@@ -2624,10 +2627,13 @@ class WebMixin:
                 return jsonify({"status": "error", "message": "仅白名单群可进行多群配置，请先将该群加入白名单"})
             overrides = self._storage.get_group_configs(group_id)
             schema = self._config_schema
+            rule_enabled = self._resolve_join_rule(group_id)["enabled"]
             items = []
             for key in self._group_overridable_keys():
                 meta = schema.get(key, {})
                 global_val = self.config.get(key, meta.get("default"))
+                if key == "join_audit_enabled" and not rule_enabled:
+                    global_val = False
                 items.append({
                     "key": key,
                     "description": meta.get("description", key),

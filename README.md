@@ -55,7 +55,9 @@ https://github.com/Astraea35/astrbot_plugin_group_chat_management
 | `ai_management_provider_id` | AI 群管首选 AstrBot 模型，留空跟随当前会话默认模型 |
 | `ai_management_fallback_provider_id` | AI 群管备用 AstrBot 模型，留空不切换 |
 | `join_empty_auto_accept` | 是否允许空白入群申请自动通过，仍受等级门槛约束 |
-| `join_min_qq_level` | 自动通过所需的真实 QQ 最低等级；0 表示不设等级门槛 |
+| `join_min_qq_level` | AI 和普通审核共用的「入群最低 QQ 等级」。0 表示不限制。可在「多群配置」覆盖，群内 `/进群等级` 读写同一项 |
+| `join_audit_enabled` | 两种模式共用的审核开关。「多群配置」及 `/进群审核 开/关` 读写相同的分群覆盖 |
+| `join_review_mode` | `standard` 使用主审核，`ordinary` 使用普通审核的尝试次数等规则。两种模式的通过词和拒绝词都在「入群审核」规则面板编辑，也可用 `/进群白词`、`/进群黑词` 查看和调整 |
 | `moderation_require_ai_confirmation` | 处罚前是否必须经 AI 确认 |
 | `moderation_notify_private_enabled` | 是否开启处理后的管理员私聊提醒 |
 | `moderation_notify_admin_id` | 接收提醒的管理员 QQ，默认留空 |
@@ -63,7 +65,7 @@ https://github.com/Astraea35/astrbot_plugin_group_chat_management
 
 请同时配置目标群范围、审核开关、管理员豁免和处罚时长。自行设置入群关键词及 AI 标准，结合群聊语境区别实际引流与正常交流、引用举报、玩笑。
 
-`management` 保存基础群管默认模板与权限；“群管理与权限设置”页面编辑各群配置。AI 审核参数仍由主审核面板管理，已开启 AI 审核的群优先使用主审核标准。传统入群审核默认关闭，尝试次数自动拉黑默认关闭，人工批准默认要求管理员权限。
+`management` 保存基础群管默认模板与权限；“群管理与权限设置”页面编辑各群配置。旧「进群等级门槛」已并入插件主配置的「入群最低 QQ 等级」，以原主配置和其中的分群覆盖为准。已开启 AI 审核的群优先使用主审核标准。传统入群审核默认关闭，尝试次数自动拉黑默认关闭，人工批准默认要求管理员权限。
 
 迁移原 QQAdmin 时，须先停用旧插件，将原配置迁入 `management`，并将其数据复制到本插件数据目录的 `management/` 下。确认权限、分群设置、黑名单、文件与宵禁数据后再卸载旧插件。请勿同时启用两份群管。
 

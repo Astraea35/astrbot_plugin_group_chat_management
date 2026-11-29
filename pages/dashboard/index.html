@@ -662,13 +662,11 @@ html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","P
         <div class="card">
           <div class="card-header"><h2>新增 / 编辑规则</h2></div>
           <div class="settings-list" style="padding:14px 16px">
-            <p class="rules-subtle" style="margin-bottom:10px">按群配置加群申请的自动处理规则。群号填 <code>default</code> 表示对所有未单独配置的群生效。需在「设置 → 功能开关」开启入群自动审核。</p>
+            <p class="rules-subtle" style="margin-bottom:10px">群号填 <code>default</code> 可为没有独立规则的群设置默认规则。单群也可用「进群白词」「进群黑词」修改此处的规则。审核开关在「设置 → 功能开关」或「多群配置」。</p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
               <label style="font-size:12px;color:var(--text-secondary)">群号<br><input class="input-sm" id="jrGroup" placeholder="default 或 群号" /></label>
               <label style="font-size:12px;color:var(--text-secondary)">默认动作<br>
                 <select class="input-sm" id="jrAction"><option value="manual">转人工</option><option value="accept">自动通过</option><option value="reject">自动拒绝</option></select></label>
-              <label style="font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:6px">启用
-                <span class="toggle"><input type="checkbox" id="jrEnabled" checked /><span class="slider"></span></span></label>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
               <label style="flex:1;min-width:200px;font-size:12px;color:var(--text-secondary)">通过关键词（逗号/换行分隔；= 开头为精确匹配，如 =原神）<br><textarea class="input-md" id="jrAccept" style="min-height:60px"></textarea></label>
@@ -3932,7 +3930,7 @@ async function loadJoinRules() {
   if (!list.length) { box.innerHTML = '<p class="empty">暂无规则</p>'; return; }
   box.innerHTML = list.map(function(r) {
     return '<div class="setting-item"><div class="setting-info">' +
-      '<div class="setting-label">群 ' + esc(r.group_id) + ' · ' + (r.enabled ? '<span class="badge badge-success">启用</span>' : '<span class="badge badge-default">停用</span>') + '</div>' +
+      '<div class="setting-label">群 ' + esc(r.group_id) + '</div>' +
       '<div class="setting-desc">默认动作: ' + esc(r.default_action) + ' · 通过词 ' + (r.accept_keywords || []).length + ' · 拒绝词 ' + (r.reject_keywords || []).length + '</div></div>' +
       '<div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" data-jredit="' + escAttr(JSON.stringify(r)) + '">编辑</button>' +
       '<button class="btn btn-danger btn-sm" data-jrdel="' + escAttr(r.group_id) + '">删除</button></div></div>';
@@ -3947,7 +3945,6 @@ async function loadJoinRules() {
     b.addEventListener('click', function() {
       var r = JSON.parse(b.dataset.jredit);
       $('#jrGroup').value = r.group_id; $('#jrAction').value = r.default_action;
-      $('#jrEnabled').checked = r.enabled;
       $('#jrAccept').value = (r.accept_keywords || []).join('\n');
       $('#jrReject').value = (r.reject_keywords || []).join('\n');
       $('#jrReason').value = r.reject_reason || '';
@@ -3958,7 +3955,7 @@ async function saveJoinRule() {
   var r = await safePost('join_rules/save', {
     group_id: ($('#jrGroup').value || 'default').trim(),
     accept_keywords: $('#jrAccept').value, reject_keywords: $('#jrReject').value,
-    default_action: $('#jrAction').value, reject_reason: $('#jrReason').value, enabled: $('#jrEnabled').checked
+    default_action: $('#jrAction').value, reject_reason: $('#jrReason').value
   });
   if (apiCallFailed(r)) { toast('保存规则失败: ' + apiErrMsg(r, ''), 'error'); return; }
   toast('已保存规则', 'success');
