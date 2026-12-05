@@ -179,7 +179,7 @@ class MembershipMixin:
             }
 
     async def _join_web_search(self, event: AstrMessageEvent, queries: list) -> str:
-        """Execute AstrBot's registered Tavily builtin tool without an Agent loop."""
+        """Execute AstrBot's Tavily builtin tool without an Agent loop."""
         if event is None:
             raise RuntimeError("入群事件上下文不可用")
 
@@ -187,6 +187,15 @@ class MembershipMixin:
 
         manager = self.context.get_llm_tool_manager()
         tool = manager.get_func("web_search_tavily")
+        if tool is None:
+            # AstrBot 4.30 keeps native search tools outside the tool manager.
+            try:
+                from astrbot.core.astr_agent_runtime.tools.web_search_tools import (
+                    TavilyWebSearchTool,
+                )
+            except ImportError as exc:
+                raise RuntimeError("AstrBot 内置 Tavily 搜索工具不可用") from exc
+            tool = TavilyWebSearchTool()
         if tool is None or not getattr(tool, "active", True):
             raise RuntimeError("AstrBot 内置 web_search_tavily 未注册或未启用")
         run_context = AgentContextWrapper(

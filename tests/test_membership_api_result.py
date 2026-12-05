@@ -453,6 +453,37 @@ class MembershipApiResultTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tool.calls, ["one"])
         self.assertLess(elapsed, 0.2)
 
+    async def test_web_search_uses_native_tavily_when_manager_has_no_builtin(self):
+        calls = []
+
+        class _NativeTool:
+            async def call(self, context, **kwargs):
+                calls.append(kwargs["query"])
+                return '{"results":[{"title":"native","snippet":"evidence"}]}'
+
+        module_name = "astrbot.core.astr_agent_runtime.tools.web_search_tools"
+        module = types.ModuleType(module_name)
+        module.TavilyWebSearchTool = _NativeTool
+        harness = _Harness()
+        manager = types.SimpleNamespace(get_func=lambda _name: None)
+        harness.context = types.SimpleNamespace(get_llm_tool_manager=lambda: manager)
+
+        with patch.dict(sys.modules, {module_name: module}):
+            evidence = await harness._join_web_search(object(), ["query"])
+
+        self.assertEqual(calls, ["query"])
+        self.assertIn("native", evidence)
+
+    async def test_web_search_does_not_replace_an_inactive_registered_tool(self):
+        harness = _Harness()
+        manager = types.SimpleNamespace(
+            get_func=lambda _name: types.SimpleNamespace(active=False)
+        )
+        harness.context = types.SimpleNamespace(get_llm_tool_manager=lambda: manager)
+
+        with self.assertRaisesRegex(RuntimeError, "未注册或未启用"):
+            await harness._join_web_search(object(), ["query"])
+
     async def test_search_failure_returns_manual_without_default_action(self):
         class _SearchFailureHarness(_Harness):
             async def _join_web_search(self, event, queries):

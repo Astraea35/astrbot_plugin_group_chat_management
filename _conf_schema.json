@@ -707,7 +707,7 @@
     "description": "入群-LLM Web Search 增强",
     "type": "bool",
     "default": false,
-    "hint": "仅当第一轮入群 LLM 对冷门作品名、简称、别名或圈内术语明确返回 search 时，调用 AstrBot 已注册的 web_search_tavily，并由 LLM 根据搜索证据复审；明显正确或错误的答案不会搜索。需先在 AstrBot 中启用 Tavily Web Search 并配置 Key，可按群覆盖"
+    "hint": "仅当第一轮入群 LLM 对冷门作品名、简称、别名或圈内术语明确返回 search 时，调用 AstrBot 内置 Tavily 搜索工具，并由 LLM 根据搜索证据复审；明显正确或错误的答案不会搜索。需先在 AstrBot 中启用 Tavily Web Search 并配置 Key，可按群覆盖"
   },
   "join_llm_web_search_max_queries": {
     "description": "入群-LLM 最大搜索次数",
