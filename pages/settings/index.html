@@ -3,11 +3,14 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>群管理与权限设置</title>
+    <title>群务权限</title>
     <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
     <div class="page-shell">
+        <h1>群务权限</h1>
+        <a id="returnToReview" href="./index.html" hidden>返回审核概览</a>
+        <p>管理谁可以操作群务，以及群务命令、欢迎和退群通知。</p>
         <section class="workspace-shell">
             <div class="workspace-grid">
                 <aside id="groupListPanel" class="group-list-panel">
@@ -35,6 +38,7 @@
                 <section id="groupDetailPanel" class="group-detail-panel">
                     <h3 id="currentGroupName" class="detail-page-title">未选择群</h3>
                     <div id="groupDetailContent" class="detail-stack">
+                        <div id="permissionForm" class="form-stack" aria-live="polite"></div>
                         <div id="groupForm" class="form-stack"></div>
 
                         <div class="sticky-actions">

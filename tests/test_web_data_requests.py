@@ -4,9 +4,12 @@ import asyncio
 import importlib.util
 import json
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
+
+from test_membership_api_result import membership
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -193,6 +196,52 @@ class WebDataRequestTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         web.jsonify = lambda payload: payload
         web.quart_request = _Request()
+
+    async def test_group_config_reports_runtime_rule_and_survives_reload(self):
+        storage = _load_module(f"{PACKAGE}.storage", "storage.py")
+
+        class Harness(_Harness, membership.MembershipMixin):
+            auto_moderate_enabled = True
+
+        group_id = "fixture-group"
+        with tempfile.TemporaryDirectory() as temp:
+            db = storage.SQLiteStorage(Path(temp), temp)
+            with db._connect() as conn:
+                db._create_tables(conn)
+            db.save_join_audit_rule("default", [], [], default_action="accept")
+            db.save_join_audit_rule(group_id, [], [], default_action="reject", enabled=False)
+
+            def load_plugin():
+                harness = Harness()
+                harness.config = {"join_audit_enabled": True, "join_min_qq_level": 8}
+                harness._config_schema = json.loads((ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
+                harness._storage = storage.SQLiteStorage(Path(temp), temp)
+                return harness
+
+            async def read(harness):
+                web.quart_request = _Request(args={"group_id": group_id})
+                result = await harness._web_get_group_config()
+                self.assertEqual(result["status"], "success", result)
+                return {item["key"]: item for item in result["data"]["items"]}
+
+            harness = load_plugin()
+            items = await read(harness)
+            self.assertEqual(items["join_default_action"]["effective_value"], "reject")
+            self.assertEqual(items["join_audit_enabled"]["effective_source"], "group_rule")
+            self.assertFalse(items["join_audit_enabled"]["effective_value"])
+            self.assertTrue(items["join_audit_enabled"]["global_value"])
+            self.assertEqual(items["join_min_qq_level"]["effective_value"], 8)
+            payload = {"group_id": group_id, "key": "join_audit_enabled", "value": True}
+            web.quart_request = _Request(body=payload)
+            self.assertEqual((await harness._web_set_group_config())["status"], "success")
+            harness = load_plugin()
+            item = (await read(harness))["join_audit_enabled"]
+            self.assertTrue(item["effective_value"])
+            self.assertEqual(item["effective_source"], "group_override")
+            web.quart_request = _Request(body=payload)
+            self.assertEqual((await harness._web_delete_group_config())["status"], "success")
+            self.assertFalse((await read(harness))["join_audit_enabled"]["effective_value"])
+            self.assertEqual((await read(load_plugin()))["join_audit_enabled"]["effective_source"], "group_rule")
 
     async def test_onebot_error_classifier_rejects_failed_and_malformed_packets(self):
         self.assertEqual(web.WebMixin._onebot_web_error([{"group_id": 1}]), "")

@@ -1,3 +1,4 @@
+import { renderPermissions } from "./permissions.js";
 import { createApi } from "./api.js";
 import {
   collectFormData,
@@ -27,6 +28,8 @@ let detachContextHandler = null;
 let detachSystemThemeHandler = null;
 let themePreference = loadThemePreference();
 let groupRoleSyncToken = 0;
+let groupLoadToken = 0;
+let savedGroupForm = "";
 
 const els = {
   groupForm: document.getElementById("groupForm"),
@@ -252,6 +255,8 @@ function filterAndRenderGroups() {
 
 function renderGroupForm(groupPayload) {
   currentGroup = groupPayload;
+  const back = document.getElementById("returnToReview");
+  back.href = groupPayload.is_default_group ? "./index.html" : `./index.html?group_id=${encodeURIComponent(groupPayload.group_id)}`;
 
   renderGroupDetailHeader(els, groupPayload);
   renderSchemaFields(
@@ -266,6 +271,8 @@ function renderGroupForm(groupPayload) {
   );
   bindFollowDefaultToggle();
   updateGroupActionState();
+  savedGroupForm = JSON.stringify(getCurrentGroupFormPayload());
+  void renderPermissions(document.getElementById("permissionForm"), api, groupPayload.group_id, showToast);
   filterAndRenderGroups();
 }
 
@@ -304,11 +311,12 @@ async function loadGroupConfig(groupId, force = false) {
     return;
   }
 
+  const requestToken = ++groupLoadToken;
   const data = await api.safeGet("settings/group", {
     group_id: target,
     force: force ? "1" : "0",
   });
-  renderGroupForm(data);
+  if (requestToken === groupLoadToken) renderGroupForm(data);
 }
 
 function bindFollowDefaultToggle() {
@@ -323,8 +331,10 @@ function bindFollowDefaultToggle() {
     if (!currentGroup?.config) {
       return;
     }
+    const previousBaseline = savedGroupForm;
     currentGroup.config[FOLLOW_DEFAULT_KEY] = Boolean(followDefaultInput.checked);
     renderGroupForm(currentGroup);
+    savedGroupForm = previousBaseline;
   });
 }
 
@@ -366,7 +376,8 @@ async function saveCurrentGroupBeforeSwitch(nextGroupId) {
   if (!currentGroupId || !targetGroupId || currentGroupId === targetGroupId) {
     return;
   }
-  if (!els.groupForm.querySelector("[data-path]")) {
+  if (!els.groupForm.querySelector("[data-path]") ||
+      JSON.stringify(getCurrentGroupFormPayload()) === savedGroupForm) {
     return;
   }
 
@@ -490,7 +501,12 @@ async function init() {
     bindEvents();
     await loadBootstrapData();
     scheduleGroupRoleSync();
-    await loadGroupConfig(DEFAULT_GROUP_ID);
+    const linkedGroup = new URLSearchParams(location.search).get("group_id");
+    if (location.pathname.endsWith("/group-permissions.html")) {
+      const back = document.getElementById("returnToReview");
+      back.hidden = false;
+    }
+    await loadGroupConfig(linkedGroup || DEFAULT_GROUP_ID);
   } catch (error) {
     const message = error?.message || "页面初始化失败";
     showToast(message, "error");

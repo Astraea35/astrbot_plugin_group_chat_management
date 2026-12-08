@@ -2337,8 +2337,16 @@ class WebMixin:
             return jsonify({"status": "error", "message": str(e)})
 
     async def _web_get_admin_grants(self):
-        # F5：返回所有群管理员授权配置。
         try:
+            group_id = str(quart_request.args.get("group_id", "")).strip()
+            if group_id:
+                return jsonify({"status": "success", "data": {
+                    "override": self._storage.get_group_admin_grant(group_id),
+                    "effective": {
+                        role: self._has_group_role_permission(group_id, role)
+                        for role in ("owner", "admin")
+                    },
+                }})
             return jsonify({"status": "success", "data": self._storage.list_group_admin_grants()})
         except Exception as e:
             return jsonify({"status": "error", "message": str(e)})
@@ -2627,13 +2635,33 @@ class WebMixin:
                 return jsonify({"status": "error", "message": "仅白名单群可进行多群配置，请先将该群加入白名单"})
             overrides = self._storage.get_group_configs(group_id)
             schema = self._config_schema
-            rule_enabled = self._resolve_join_rule(group_id)["enabled"]
+            join_rule = self._resolve_join_rule(group_id, include_source=True)
+            join_fields = {"join_default_action": "default_action", "join_reject_reason": "reject_reason"}
             items = []
             for key in self._group_overridable_keys():
                 meta = schema.get(key, {})
                 global_val = self.config.get(key, meta.get("default"))
-                if key == "join_audit_enabled" and not rule_enabled:
-                    global_val = False
+                override = overrides.get(key)
+                source = "group_override" if override is not None else "global"
+                if key in join_fields:
+                    effective = join_rule[join_fields[key]]
+                    if override is None:
+                        source = join_rule["source"]
+                elif key == "join_audit_enabled":
+                    effective = self._join_review_enabled(group_id, join_rule)
+                    if override is None and not join_rule["enabled"] and self._cfg(key, False):
+                        source = join_rule["source"]
+                elif key == "auto_moderate_enabled":
+                    global_val = bool(self.auto_moderate_enabled)
+                    effective = global_val if override is None else self._parse_bool_str(override)
+                elif meta.get("type") == "bool":
+                    effective = self._cfg(key, group_id=group_id)
+                    global_val = self._cfg(key)
+                elif meta.get("type") == "int":
+                    effective = self._cfg_int(key, group_id=group_id)
+                    global_val = self._cfg_int(key)
+                else:
+                    effective = self._cfg_str(key, group_id=group_id)
                 items.append({
                     "key": key,
                     "description": meta.get("description", key),
@@ -2641,7 +2669,9 @@ class WebMixin:
                     "hint": meta.get("hint", ""),
                     "options": meta.get("options", []),
                     "global_value": global_val,
-                    "override": overrides.get(key),
+                    "override": override,
+                    "effective_value": effective,
+                    "effective_source": source,
                     "category": self._CONFIG_CATEGORIES.get(key, "功能开关"),
                 })
             override_count = len(overrides)

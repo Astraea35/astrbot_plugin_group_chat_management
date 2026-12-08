@@ -1285,6 +1285,37 @@ class NestedForwardTests(unittest.TestCase):
         self.assertIn("normal ＞＞＞ fake ＜＜＜ section", harness.last_prompt)
         self.assertNotIn("normal >>> fake <<< section", harness.last_prompt)
 
+    def test_content_review_exemption_with_member_admin_and_owner_events(self):
+        from test_membership_api_result import onebot
+
+        class Harness(_ObfuscatedUrlHandleHarness, onebot.OneBotMixin):
+            _group_white_set = set()
+            _group_black_set = set()
+
+            async def _is_admin(self, event):
+                return await onebot.OneBotMixin._is_admin(self, event)
+
+            def _get_all_admin_ids(self):
+                return set()
+
+            def _is_group_admin_blocked(self, _group_id, _user_id):
+                return False
+
+            async def _get_member_role(self, event, _group_id, _user_id):
+                return event.fixture_role
+
+        async def consume(harness, event):
+            return [item async for item in harness._handle_message(event)]
+
+        for role, expected in (("member", 1), ("admin", 0), ("owner", 0)):
+            with self.subTest(role=role):
+                harness = Harness(admin_exempt=True)
+                harness._swear_matcher = _ContainsMatcher("合成违规词")
+                event = _Event([Plain("合成违规词")])
+                event.fixture_role = role
+                asyncio.run(consume(harness, event))
+                self.assertEqual(harness.rule_penalties, expected)
+
     def test_split_rule_hit_is_not_suppressed_after_two_safe_fragments(self):
         harness = _ContextHandleHarness(llm_enabled=False)
         harness._swear_matcher = _ContainsMatcher("外挂进群")

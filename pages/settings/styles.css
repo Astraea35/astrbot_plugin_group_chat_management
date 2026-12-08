@@ -836,3 +836,8 @@ img {
         justify-content: flex-start;
     }
 }
+
+#permissionForm details { padding: 12px; border: 1px solid currentColor; border-radius: 8px; overflow-wrap: anywhere; }
+#permissionForm summary { cursor: pointer; font-weight: 600; }
+#permissionForm input:not([type="checkbox"]) { width: 12rem; max-width: 100%; margin: 4px; }
+#permissionForm button { margin: 4px; }

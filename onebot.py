@@ -246,6 +246,9 @@ class OneBotMixin:
 
         # ④ 群角色判定
         role = await self._get_member_role(event, group_id, user_id)
+        return self._has_group_role_permission(group_id, role)
+
+    def _has_group_role_permission(self, group_id: str, role: str) -> bool:
         if role not in ("admin", "owner"):
             return False
 

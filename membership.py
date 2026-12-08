@@ -461,7 +461,7 @@ class MembershipMixin:
 
         return raw_event(event)
 
-    def _resolve_join_rule(self, group_id: str) -> dict:
+    def _resolve_join_rule(self, group_id: str, *, include_source: bool = False) -> dict:
         """Resolve join rules with explicit per-field precedence.
 
         Group-config scalar overrides win over the selected SQLite rule, and
@@ -469,14 +469,17 @@ class MembershipMixin:
         are not group-config fields, so they retain SQLite -> global behavior.
         """
         rule = None
+        source = "group_rule"
         try:
             rule = self._storage.get_join_audit_rule(group_id)
             if rule is None:
+                source = "default_rule"
                 rule = self._storage.get_join_audit_rule("default")
         except Exception as e:
             logger.debug(f"[GroupMgr] 读取入群规则失败: {e}")
 
         if rule is None:
+            source = "global"
             resolved = {
                 "accept_keywords": self.config.get("join_accept_keywords", []) or [],
                 "reject_keywords": self.config.get("join_reject_keywords", []) or [],
@@ -511,6 +514,8 @@ class MembershipMixin:
         resolved["accept_keywords"] = resolved.get("accept_keywords", []) or []
         resolved["reject_keywords"] = resolved.get("reject_keywords", []) or []
         resolved["enabled"] = bool(resolved.get("enabled", True))
+        if include_source:
+            resolved["source"] = source
         return resolved
 
     def _join_review_enabled(self, group_id: str, rule: dict) -> bool:

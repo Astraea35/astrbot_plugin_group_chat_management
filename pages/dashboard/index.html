@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="img-src * data: blob:; default-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src *;" />
-  <title>群聊管理</title>
+  <title>审核与处置</title>
   <script>try{var t=localStorage.getItem('gg_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
   <script src="/api/plugin/page/bridge-sdk.js"></script>
   <style>
@@ -391,7 +391,11 @@ html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","P
 .bar-hrow{position:relative}
 .bar-hrow:hover::after{content:attr(title);position:absolute;left:10px;bottom:100%;transform:translateY(-4px);background:rgba(0,0,0,.8);color:#fff;padding:4px 8px;border-radius:4px;font-size:11px;white-space:nowrap;z-index:10;pointer-events:none}
 [data-theme="dark"] .bar-col:hover::after,[data-theme="dark"] .bar-hrow:hover::after{background:rgba(240,240,240,.9);color:#333}
-  </style>
+  .header-actions{flex-wrap:wrap}
+#gcSummary .setting-item,#gcConfigList .setting-item{flex-wrap:wrap;gap:8px}
+#gcSummary .setting-info,#gcConfigList .setting-info{min-width:0;overflow-wrap:anywhere}
+.gc-text{max-width:100%}
+</style>
 </head>
 <body>
   <div class="app">
@@ -399,59 +403,30 @@ html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","P
       <div class="sidebar-header">
         <div class="logo-icon">G</div>
         <div class="logo-text">
-          <span class="logo-title">群聊管理</span>
-          <span class="logo-ver" id="logoVer">v2.8.2</span>
+          <span class="logo-title">审核与处置</span>
+          <span class="logo-ver" id="logoVer">v2.9.5</span>
         </div>
       </div>
       <nav class="sidebar-nav">
-        <a class="nav-item" href="../settings/index.html" target="_blank" rel="noopener">群管理与权限设置</a>
         <a class="nav-item active" data-tab="overview">
           <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
-          <span>总览</span>
-        </a>
-        <a class="nav-item" data-tab="groups">
-          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-          <span>群管理</span>
+          <span>审核概览</span>
         </a>
         <a class="nav-item" data-tab="records">
           <svg class="nav-icon" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
           <span>违规记录</span>
         </a>
-        <a class="nav-item" data-tab="flood">
-          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
-          <span>刷屏监控</span>
-        </a>
-        <a class="nav-item" data-tab="rules">
-          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5a2 2 0 0 0-2-2zm-8 14H7v-2h4v2zm6-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-          <span>规则中心</span>
-        </a>
         <a class="nav-item" data-tab="join">
           <svg class="nav-icon" viewBox="0 0 24 24"><path d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/></svg>
           <span>入群审核</span>
         </a>
-        <a class="nav-item" data-tab="perms">
-          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
-          <span>权限管理</span>
-        </a>
-        <a class="nav-item" data-tab="groupcfg">
-          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm13 0h2v3h3v2h-3v3h-2v-3h-3v-2h3v-3z"/></svg>
-          <span>多群配置</span>
+        <a class="nav-item" data-tab="rules">
+          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5a2 2 0 0 0-2-2zm-8 14H7v-2h4v2zm6-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+          <span>词库</span>
         </a>
         <a class="nav-item" data-tab="tasks">
           <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7-.8 1.3z"/></svg>
-          <span>申诉/解禁</span>
-        </a>
-        <a class="nav-item" data-tab="cardmon">
-          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zM6 11h6v2H6v-2zm0 4h4v2H6v-2z"/></svg>
-          <span>名片监控</span>
-        </a>
-        <a class="nav-item" data-tab="learn">
-          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
-          <span>词库学习</span>
-        </a>
-        <a class="nav-item" data-tab="settings">
-          <svg class="nav-icon" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-          <span>设置</span>
+          <span>申诉与解禁</span>
         </a>
       </nav>
       <div class="sidebar-footer">
@@ -470,11 +445,42 @@ html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","P
     <main class="main-content">
       <div class="tab-panel active" id="tab-overview">
         <div class="page-header">
-          <h1>总览</h1>
+          <h1>审核概览</h1>
           <button class="btn btn-ghost" id="btnRefreshAll">
             <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
             刷新
           </button>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>选择审核群</h2><div class="header-actions"><input type="text" class="input-sm" id="gcGroupSearch" placeholder="搜索群号/群名..." /></div></div>
+          <div class="settings-list" style="padding:10px 16px">
+            <p class="rules-subtle" style="margin-bottom:8px">实例默认值在 AstrBot「插件 → 群聊管理 → 齿轮配置」维护。这里只编辑本群覆盖，白名单为空时可选任意群。全量 AI 审核需要同时开启消息审核和 AI 消息审核。</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+              <input class="input-sm" id="gcManualGroup" placeholder="直接输入白名单群号" style="width:160px" />
+              <button class="btn btn-primary btn-sm" id="gcManualLoad">加载该群配置</button>
+              <span class="rules-subtle" id="gcConfiguredHint"></span>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshGroupCfg">刷新群列表</button>
+            </div>
+            <div class="group-grid" id="gcGroupGrid"><p class="empty">点击刷新加载群列表</p></div>
+          </div>
+        </div>
+        <div class="card" id="gcConfigCard" style="display:none">
+          <div class="card-header">
+            <h2 id="gcConfigTitle">群配置</h2>
+            <div class="header-actions">
+              <a class="btn btn-outline btn-sm" id="gcPermissions" href="./group-permissions.html">群务权限</a>
+            </div>
+          </div>
+          <p id="gcSaveStatus" role="status" style="padding:0 16px"></p>
+          <div class="settings-list" id="gcSummary" style="padding:8px 16px"></div>
+          <details style="padding:8px 16px"><summary>其他本群覆盖</summary><div id="gcConfigList"></div></details>
+        </div>
+        <div class="header-actions" style="margin-bottom:14px">
+          <button class="btn btn-ghost btn-sm" data-tab="groups">群列表与处置</button>
+          <button class="btn btn-ghost btn-sm" data-tab="flood">刷屏监控</button>
+          <button class="btn btn-ghost btn-sm" data-tab="cardmon">名片监控</button>
+          <button class="btn btn-ghost btn-sm" data-tab="learn">词库学习</button>
+          <button class="btn btn-ghost btn-sm" data-tab="settings">插件工具</button>
         </div>
         <div id="disclaimerBanner" style="display:none;margin-bottom:14px;padding:14px 18px;background:#fff3e0;border:1px solid #ff9800;border-radius:8px;font-size:13px;line-height:1.7;color:#e65100">
           <strong>免责声明未同意</strong> — 您暂未阅读并同意免责声明，插件所有功能暂不可用。请前往 <a href="javascript:void(0)" id="goSettingsFromBanner" style="color:#1565c0;text-decoration:underline;font-weight:500">插件设置</a> 阅读并同意免责声明后使用。
@@ -578,13 +584,6 @@ html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","P
           <div class="member-stats" id="memberStats"></div>
           <div class="member-list" id="memberList"><p class="empty">加载中...</p></div>
         </div>
-        <div class="card">
-          <div class="card-header"><h2>插件管理员</h2></div>
-          <div class="admin-manage">
-            <div class="admin-add-row"><input type="text" class="input-sm" id="adminInput" placeholder="QQ号/用户ID(可多个,逗号/空格分隔)..." /><button class="btn btn-primary btn-sm" id="btnAddAdmin">添加</button></div>
-            <div class="admin-list" id="adminList"><p class="empty">暂无管理员</p></div>
-          </div>
-        </div>
       </div>
 
       <div class="tab-panel" id="tab-records">
@@ -679,66 +678,8 @@ html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","P
         <div class="card"><div class="card-header"><h2>已有规则</h2></div><div class="settings-list" id="joinRuleList"><p class="empty">加载中...</p></div></div>
       </div>
 
-      <div class="tab-panel" id="tab-perms">
-        <div class="page-header"><h1>权限管理</h1><button class="btn btn-ghost btn-sm" id="btnRefreshPerms">刷新</button></div>
-        <div class="card">
-          <div class="card-header"><h2>群超管</h2></div>
-          <div class="list-manage">
-            <p class="rules-subtle" style="margin-bottom:8px">为指定群单独设置插件管理员（仅该群生效，不影响其它群）。</p>
-            <div class="list-add-row"><input class="input-sm" id="saGroup" placeholder="群号(可多个,逗号分隔)" /><input class="input-sm" id="saUser" placeholder="QQ号(可多个,逗号分隔)" /><button class="btn btn-primary btn-sm" id="btnAddSuperAdmin">添加</button></div>
-            <div class="list-items" id="superAdminList"><p class="empty">暂无</p></div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-header"><h2>群管理员动态授权</h2></div>
-          <div class="list-manage">
-            <p class="rules-subtle" style="margin-bottom:8px">开启后该群群主/群管自动获得插件管理权限，被下管理后约 10 秒内失效。需在「设置」开启总开关「群管理员动态授权」。</p>
-            <div class="list-add-row">
-              <input class="input-sm" id="agGroup" placeholder="群号" />
-              <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-secondary)"><input type="checkbox" id="agOwner" checked style="accent-color:var(--primary)" /> 群主</label>
-              <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-secondary)"><input type="checkbox" id="agAdmin" checked style="accent-color:var(--primary)" /> 管理员</label>
-              <button class="btn btn-primary btn-sm" id="btnSaveGrant">保存</button>
-            </div>
-            <div class="list-items" id="grantList"><p class="empty">暂无</p></div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-header"><h2>群权限黑名单</h2></div>
-          <div class="list-manage">
-            <p class="rules-subtle" style="margin-bottom:8px">移除某群管在指定群的 bot 管理权限（优先级最高）。</p>
-            <div class="list-add-row"><input class="input-sm" id="abGroup" placeholder="群号(可多个,逗号分隔)" /><input class="input-sm" id="abUser" placeholder="QQ号(可多个,逗号分隔)" /><button class="btn btn-danger btn-sm" id="btnAddBlock">移除其权限</button></div>
-            <div class="list-items" id="blockList"><p class="empty">暂无</p></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="tab-panel" id="tab-groupcfg">
-        <div class="page-header"><h1>多群配置</h1><button class="btn btn-ghost btn-sm" id="btnRefreshGroupCfg">刷新群列表</button></div>
-        <div class="card">
-          <div class="card-header"><h2>选择群</h2><div class="header-actions"><input type="text" class="input-sm" id="gcGroupSearch" placeholder="搜索群号/群名..." /></div></div>
-          <div class="settings-list" style="padding:10px 16px">
-            <p class="rules-subtle" style="margin-bottom:8px">为每个群单独配置功能开关与阈值。未设置的项<strong>继承全局</strong>（设置页的值）。<strong>仅白名单群可配置</strong>（白名单为空时所有群均可配）。</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-              <input class="input-sm" id="gcManualGroup" placeholder="直接输入白名单群号" style="width:160px" />
-              <button class="btn btn-primary btn-sm" id="gcManualLoad">加载该群配置</button>
-              <span class="rules-subtle" id="gcConfiguredHint"></span>
-            </div>
-            <div class="group-grid" id="gcGroupGrid"><p class="empty">点击刷新加载群列表</p></div>
-          </div>
-        </div>
-        <div class="card" id="gcConfigCard" style="display:none">
-          <div class="card-header">
-            <h2 id="gcConfigTitle">群配置</h2>
-            <div class="header-actions">
-              <button class="btn btn-danger btn-sm" id="gcClearAll">清空该群配置</button>
-            </div>
-          </div>
-          <div class="settings-list" id="gcConfigList" style="padding:8px 16px"></div>
-        </div>
-      </div>
-
       <div class="tab-panel" id="tab-tasks">
-        <div class="page-header"><h1>申诉 / 解禁</h1><button class="btn btn-ghost btn-sm" id="btnRefreshTasks">刷新</button></div>
+        <div class="page-header"><h1>申诉与解禁</h1><button class="btn btn-ghost btn-sm" id="btnRefreshTasks">刷新</button></div>
         <div class="card">
           <div class="card-header"><h2>申诉记录</h2></div>
           <div class="log-container" id="appealList"><p class="empty">加载中...</p></div>
@@ -901,51 +842,23 @@ html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","P
   <nav class="mobile-nav" id="mobileNav">
     <a class="mobile-nav-item active" data-tab="overview">
       <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
-      <span>总览</span>
-    </a>
-    <a class="mobile-nav-item" data-tab="groups">
-      <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-      <span>群管理</span>
+      <span>审核概览</span>
     </a>
     <a class="mobile-nav-item" data-tab="records">
       <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
       <span>违规</span>
     </a>
-    <a class="mobile-nav-item" data-tab="flood">
-      <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
-      <span>刷屏</span>
+    <a class="mobile-nav-item" data-tab="join">
+      <svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3zm3 11h-3v3h-2v-3H7v-2h3V8h2v3h3v2z"/></svg>
+      <span>入群</span>
     </a>
     <a class="mobile-nav-item" data-tab="rules">
       <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5a2 2 0 0 0-2-2zm-8 14H7v-2h4v2zm6-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
       <span>规则</span>
     </a>
-    <a class="mobile-nav-item" data-tab="join">
-      <svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3zm3 11h-3v3h-2v-3H7v-2h3V8h2v3h3v2z"/></svg>
-      <span>入群</span>
-    </a>
-    <a class="mobile-nav-item" data-tab="perms">
-      <svg viewBox="0 0 24 24"><path d="M12 12c2.2 0 4-1.8 4-4s-1.8-4-4-4-4 1.8-4 4 1.8 4 4 4zm0 2c-2.7 0-8 1.4-8 4v2h16v-2c0-2.6-5.3-4-8-4zm7-5V7h-2V5h2V3h2v2h2v2h-2v2h-2z"/></svg>
-      <span>权限</span>
-    </a>
-    <a class="mobile-nav-item" data-tab="groupcfg">
-      <svg viewBox="0 0 24 24"><path d="M4 4h16v4H4V4zm0 6h10v4H4v-4zm0 6h16v4H4v-4zm12-6h4v4h-4v-4z"/></svg>
-      <span>多群</span>
-    </a>
     <a class="mobile-nav-item" data-tab="tasks">
       <svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V9h14v10zm-7-2 5-5-1.4-1.4-3.6 3.6-1.6-1.6L9 14l3 3z"/></svg>
       <span>任务</span>
-    </a>
-    <a class="mobile-nav-item" data-tab="cardmon">
-      <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10z"/></svg>
-      <span>名片</span>
-    </a>
-    <a class="mobile-nav-item" data-tab="learn">
-      <svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
-      <span>学习</span>
-    </a>
-    <a class="mobile-nav-item" data-tab="settings">
-      <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-      <span>设置</span>
     </a>
   </nav>
 
@@ -1480,7 +1393,7 @@ function switchTab(tabName) {
   $$('.mobile-nav-item').forEach(function(i) { i.classList.toggle('active', i.dataset.tab === tabName); });
   $$('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
   $('#tab-' + tabName).classList.add('active');
-  if (tabName === 'overview') loadOverview();
+  if (tabName === 'overview') { loadOverview(); loadGroupCfgGroups(); }
   if (tabName === 'groups') {
     $('#memberPanel').style.display = 'none';
     var groupCard = $('#groupGrid');
@@ -1490,14 +1403,11 @@ function switchTab(tabName) {
     CACHED_GROUP_ID = null;
     CURRENT_MEMBERS = [];
     loadGroups(false);
-    loadAdmins();
   }
   if (tabName === 'records') { loadUsers(); loadLogs(); loadModerationReview(); }
   if (tabName === 'flood') loadFlood();
   if (tabName === 'rules') { renderRuleCenterShell(); loadRuleCenter(); }
   if (tabName === 'join') loadJoinRules();
-  if (tabName === 'perms') { loadSuperAdmins(); loadGrants(); loadBlocks(); }
-  if (tabName === 'groupcfg') loadGroupCfgGroups();
   if (tabName === 'tasks') { loadAppeals(); loadUnbans(); }
   if (tabName === 'cardmon') loadCardMonitor();
   if (tabName === 'learn') loadLexiconLearn();
@@ -1505,10 +1415,7 @@ function switchTab(tabName) {
 }
 
 function initTabs() {
-  $$('.nav-item').forEach(function(item) {
-    item.addEventListener('click', function() { switchTab(item.dataset.tab); });
-  });
-  $$('.mobile-nav-item').forEach(function(item) {
+  $$('[data-tab]').forEach(function(item) {
     item.addEventListener('click', function() { switchTab(item.dataset.tab); });
   });
 }
@@ -1726,7 +1633,7 @@ async function loadOverview() {
     $('#statUserBlackCount').textContent = d.user_black_list_count != null ? d.user_black_list_count : '--';
     $('#statAdminCount').textContent = d.admin_list_count != null ? d.admin_list_count : '--';
     $('#statTotalLogs').textContent = d.total_logs != null ? d.total_logs : '--';
-    $('#logoVer').textContent = d.version || 'v2.8.2';
+    $('#logoVer').textContent = d.version || 'v2.9.5';
     var banner = $('#disclaimerBanner');
     if (banner) banner.style.display = d.disclaimer_agreed ? 'none' : 'block';
   }
@@ -2169,29 +2076,6 @@ function renderMembers(members) {
     if (isErr) return;
     CACHED_GROUP_ID = null;
     openMemberPanel(CURRENT_GROUP);
-  });
-}
-
-async function loadAdmins() {
-  var epoch = beginLoad('admins');
-  var res = await loadConfigCached();
-  if (!isCurrentLoad('admins', epoch)) return;
-  if (isApiError(res)) return;
-  renderAdmins();
-}
-
-function renderAdmins() {
-  var admins = CONFIG._admin_list || CONFIG.admin_list || [];
-  var c = $('#adminList');
-  if (!admins.length) { c.innerHTML = '<p class="empty">暂无管理员</p>'; return; }
-  c.innerHTML = admins.map(function(uid) {
-    return '<span class="admin-tag">' + esc(String(uid)) + '<button class="btn-remove" data-uid="' + escAttr(String(uid)) + '">&times;</button></span>';
-  }).join('');
-  $$('.btn-remove', c).forEach(function(btn) {
-    btn.addEventListener('click', async function() {
-      var ok = await postOrToast('admin/remove', { user_id: btn.dataset.uid }, '已移除管理员', '移除管理员失败');
-      if (ok) loadAdmins();
-    });
   });
 }
 
@@ -3962,69 +3846,6 @@ async function saveJoinRule() {
   loadJoinRules();
 }
 
-// 权限管理：群超管
-async function loadSuperAdmins() {
-  var epoch = beginLoad('super-admins');
-  var box = $('#superAdminList');
-  var list = arrayPayload(await safeGet('super_admin'), '群超管');
-  if (!isCurrentLoad('super-admins', epoch)) return;
-  if (isApiError(list)) { box.innerHTML = '<p class="empty">加载失败：' + esc(list.message || '') + '</p>'; return; }
-  box.innerHTML = list.length ? list.map(function(it) {
-    return '<span class="list-tag list-tag-user">群' + esc(it.group_id) + ':' + esc(it.user_id) +
-      '<button class="btn-remove" data-sa-g="' + escAttr(it.group_id) + '" data-sa-u="' + escAttr(it.user_id) + '">&times;</button></span>';
-  }).join('') : '<p class="empty">暂无</p>';
-  $$('.btn-remove', box).forEach(function(b) {
-    b.addEventListener('click', async function() {
-      var ok = await confirmModal({ title: '移除群超管', body: '确认移除群 <b>' + esc(b.dataset.saG) + '</b> 的超管 <b>' + esc(b.dataset.saU) + '</b>？', okText: '移除', danger: true });
-      if (!ok) return;
-      var done = await postOrToast('super_admin/remove', { group_id: b.dataset.saG, user_id: b.dataset.saU }, '已移除', '移除群超管失败');
-      if (done) loadSuperAdmins();
-    });
-  });
-}
-// 权限管理：动态授权
-async function loadGrants() {
-  var epoch = beginLoad('grants');
-  var box = $('#grantList');
-  var list = arrayPayload(await safeGet('admin_grant'), '授权配置');
-  if (!isCurrentLoad('grants', epoch)) return;
-  if (isApiError(list)) { box.innerHTML = '<p class="empty">加载失败：' + esc(list.message || '') + '</p>'; return; }
-  box.innerHTML = list.length ? list.map(function(g) {
-    return '<div class="setting-item"><div class="setting-info"><div class="setting-label">群 ' + esc(g.group_id) +
-      ' ' + (g.enabled ? '<span class="badge badge-success">启用</span>' : '<span class="badge badge-default">停用</span>') + '</div>' +
-      '<div class="setting-desc">群主:' + (g.grant_owner ? '✓' : '✗') + ' 管理员:' + (g.grant_admin ? '✓' : '✗') + '</div></div>' +
-      '<button class="btn btn-danger btn-sm" data-grant-del="' + escAttr(g.group_id) + '">删除</button></div>';
-  }).join('') : '<p class="empty">暂无</p>';
-  $$('[data-grant-del]', box).forEach(function(b) {
-    b.addEventListener('click', async function() {
-      var ok = await confirmModal({ title: '删除授权配置', body: '确认删除群 <b>' + esc(b.dataset.grantDel) + '</b> 的群管理员动态授权配置？', okText: '删除', danger: true });
-      if (!ok) return;
-      var done = await postOrToast('admin_grant/delete', { group_id: b.dataset.grantDel }, '已删除', '删除授权配置失败');
-      if (done) loadGrants();
-    });
-  });
-}
-// 权限管理：群权限黑名单
-async function loadBlocks() {
-  var epoch = beginLoad('blocks');
-  var box = $('#blockList');
-  var list = arrayPayload(await safeGet('admin_block'), '权限黑名单');
-  if (!isCurrentLoad('blocks', epoch)) return;
-  if (isApiError(list)) { box.innerHTML = '<p class="empty">加载失败：' + esc(list.message || '') + '</p>'; return; }
-  box.innerHTML = list.length ? list.map(function(it) {
-    return '<span class="list-tag list-tag-black">群' + esc(it.group_id) + ':' + esc(it.user_id) +
-      '<button class="btn-remove" data-ab-g="' + escAttr(it.group_id) + '" data-ab-u="' + escAttr(it.user_id) + '">&times;</button></span>';
-  }).join('') : '<p class="empty">暂无</p>';
-  $$('.btn-remove', box).forEach(function(b) {
-    b.addEventListener('click', async function() {
-      var ok = await confirmModal({ title: '恢复 bot 管理权限', body: '确认恢复群 <b>' + esc(b.dataset.abG) + '</b> 中 <b>' + esc(b.dataset.abU) + '</b> 的 bot 管理权限？' });
-      if (!ok) return;
-      var done = await postOrToast('admin_block/remove', { group_id: b.dataset.abG, user_id: b.dataset.abU }, '已恢复其权限', '恢复权限失败');
-      if (done) loadBlocks();
-    });
-  });
-}
-
 // 申诉记录
 async function loadAppeals() {
   var epoch = beginLoad('appeals');
@@ -4123,34 +3944,51 @@ function renderGcGroups(list) {
 }
 async function openGroupCfg(gid) {
   var epoch = beginLoad('groupcfg-detail');
+  if (GC_CUR !== String(gid)) $('#gcSaveStatus').textContent = '';
   GC_CUR = String(gid);
   $('#gcConfigCard').style.display = '';
-  $('#gcConfigTitle').textContent = '群配置 · ' + gid;
+  $('#gcConfigTitle').textContent = '本群实际生效 · ' + gid;
+  $('#gcPermissions').href = './group-permissions.html?group_id=' + encodeURIComponent(gid) + '&theme=' + encodeURIComponent(document.documentElement.dataset.theme || '');
+  $('#gcSummary').textContent = '读取实际配置…';
   var box = $('#gcConfigList');
   if (!isCurrentLoad('groupcfg-detail', epoch)) return;
   box.innerHTML = '<p class="empty">加载中...</p>';
   var res = await safeGet('group_config', { group_id: gid });
   if (!isCurrentLoad('groupcfg-detail', epoch)) return;
   if (isApiError(res) || !res || typeof res !== 'object' || !Array.isArray(res.items)) {
-    box.innerHTML = '<p class="empty">' + esc(payloadFailure(res, '群配置')) + '</p>';
+    $('#gcSummary').textContent = payloadFailure(res, '群配置');
+    box.textContent = '';
     return;
   }
-  renderGroupCfgItems(res.items);
+  var labels = {
+    auto_moderate_enabled: '消息审核总开关', llm_moderation_enabled: 'AI 消息审核',
+    llm_moderation_always: '全量 AI 审核', moderation_admin_exempt: '管理员豁免',
+    moderation_ban_duration: '禁言时长（秒）', join_min_qq_level: '最低入群等级',
+    join_audit_enabled: '入群审核开关', join_review_mode: '入群审核模式'
+  };
+  var summary = Object.keys(labels).map(function(key) {
+    var item = res.items.find(function(it) { return it.key === key; });
+    return item && Object.assign({}, item, {description: labels[key]});
+  }).filter(Boolean);
+  renderGroupCfgItems(summary, $('#gcSummary'), res.items);
+  renderGroupCfgItems(res.items.filter(function(it) { return !labels[it.key]; }), box, res.items);
+  return true;
 }
-function renderGroupCfgItems(items) {
-  var box = $('#gcConfigList');
+function renderGroupCfgItems(items, box, allItems) {
   box.innerHTML = items.map(function(it) {
     var inherited = it.override === null || it.override === undefined;
     var gv = it.global_value;
-    var globalText = it.type === 'bool' ? (gv ? '开' : '关') : String(gv);
+    var valueText = function(value) { return it.type === 'bool' ? (aiRelayBool(value) ? '已开启' : '已关闭') : String(value ?? ''); };
+    var globalText = valueText(gv);
+    var source = {global: '继承全局', group_override: '本群覆盖', group_rule: '本群入群规则', default_rule: '默认入群规则'}[it.effective_source] || '未知';
     var control;
     if (it.type === 'bool') {
       // 三态：继承全局 / 强制开 / 强制关
       var cur = inherited ? 'inherit' : (String(it.override).toLowerCase() === 'true' ? 'on' : 'off');
       control = '<select class="input-sm gc-sel" data-key="' + escAttr(it.key) + '" data-type="bool">' +
-        '<option value="inherit"' + (cur === 'inherit' ? ' selected' : '') + '>继承全局（' + globalText + '）</option>' +
-        '<option value="on"' + (cur === 'on' ? ' selected' : '') + '>强制开启</option>' +
-        '<option value="off"' + (cur === 'off' ? ' selected' : '') + '>强制关闭</option></select>';
+        '<option value="inherit"' + (cur === 'inherit' ? ' selected' : '') + '>跟随默认（' + globalText + '）</option>' +
+        '<option value="on"' + (cur === 'on' ? ' selected' : '') + '>本群开启</option>' +
+        '<option value="off"' + (cur === 'off' ? ' selected' : '') + '>本群关闭</option></select>';
     } else if (it.type === 'int') {
       // 整型：留空=继承；填值=覆盖
       var val = inherited ? '' : escAttr(it.override);
@@ -4180,102 +4018,64 @@ function renderGroupCfgItems(items) {
         '<button class="btn btn-ghost btn-sm gc-text-clear" data-key="' + escAttr(it.key) + '">继承</button>';
     }
     return '<div class="setting-item"><div class="setting-info"><div class="setting-label">' + esc(it.description) +
-      (inherited ? '' : ' <span class="badge badge-warning">已覆盖</span>') +
-      '</div><div class="setting-desc">' + esc(it.key) + (it.hint ? ' · ' + esc(it.hint) : '') + '</div></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + control + '</div></div>';
+      '</div><div class="setting-desc">实际值：' + esc(valueText(it.effective_value)) + ' · ' + esc(source) + ' · 实例默认：' + esc(globalText) + '</div></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + control + '</div></div>';
   }).join('');
-  // bool 三态下拉
-  $$('.gc-sel', box).forEach(function(sel) {
+  async function save(key, value) {
+    var targetGroup = GC_CUR;
+    var status = $('#gcSaveStatus');
+    var controls = $$('#gcConfigCard input, #gcConfigCard select, #gcConfigCard textarea, #gcConfigCard button');
+    controls.forEach(function(el) { el.disabled = true; });
+    status.textContent = '正在保存…';
+    var payload = {group_id: targetGroup, key: key};
+    if (value !== null) payload.value = value;
+    var result = await safePost(value === null ? 'group_config/delete' : 'group_config/set', payload);
+    controls.forEach(function(el) { el.disabled = false; });
+    if (GC_CUR !== targetGroup) return;
+    if (apiCallFailed(result)) {
+      renderGroupCfgItems(items, box, allItems);
+      status.textContent = '保存失败：' + responseMessage(result, '请重试');
+      return;
+    }
+    status.textContent = '已保存，正在读取实际值…';
+    var readBack = await openGroupCfg(targetGroup);
+    if (GC_CUR === targetGroup) status.textContent = readBack ? '已保存并读取实际值' : '已保存，实际值读取失败，请重新加载该群。';
+  }
+  $$('.gc-sel, .gc-str-sel', box).forEach(function(sel) {
     sel.addEventListener('change', async function() {
-      var targetGroup = GC_CUR;
-      var key = sel.dataset.key, v = sel.value;
-      var ok;
-      var protectedKey = key === 'ai_relay_mode_enabled' || key === 'ai_relay_zero_guard_enabled';
-      var inheritingEnabled = v === 'inherit' && aiRelayBool(CONFIG.ai_relay_mode_enabled) &&
-        ['ai_relay_mode_enabled', 'ai_relay_zero_guard_enabled'].every(function(name) {
-          var item = items.find(function(entry) { return entry.key === name; });
-          if (name !== key && item && item.override !== null && item.override !== undefined) {
-            return aiRelayBool(item.override);
-          }
-          return aiRelayBool(item ? item.global_value : CONFIG[name]);
-        });
-      if (protectedKey && (v === 'on' || inheritingEnabled)) {
-        if (!aiRelayRiskReady() || !aiRelayBool(CONFIG.ai_relay_mode_enabled)) {
-          toast('请先在「设置 → AI 特殊版」完成全局风险确认并开启模式。', 'error');
-          if (GC_CUR === targetGroup) openGroupCfg(targetGroup);
-          return;
-        }
-        if (!await requestAiRelayRisk()) {
-          if (GC_CUR === targetGroup) openGroupCfg(targetGroup);
-          return;
-        }
-      }
-      if (v === 'inherit') {
-        ok = await postOrToast('group_config/delete', { group_id: targetGroup, key: key }, '已恢复继承', '恢复继承失败');
-      } else {
-        ok = await postOrToast('group_config/set', { group_id: targetGroup, key: key, value: v === 'on' }, '已设置', '设置失败');
-      }
-      // 保存失败也重新渲染：下拉框已经显示成新值，不刷新会与服务端实际状态不一致
-      if (GC_CUR === targetGroup) openGroupCfg(targetGroup);
-    });
-  });
-  // 整型保存/继承
-  $$('.gc-int-save', box).forEach(function(b) {
-    b.addEventListener('click', async function() {
-      var targetGroup = GC_CUR;
-      var key = b.dataset.key;
-      var inp = box.querySelector('.gc-int[data-key="' + cssAttr(key) + '"]');
-      var v = (inp.value || '').trim();
-      var ok = v === ''
-        ? await postOrToast('group_config/delete', { group_id: targetGroup, key: key }, '已恢复继承', '恢复继承失败')
-        : await postOrToast('group_config/set', { group_id: targetGroup, key: key, value: v }, '已保存', '保存失败');
-      if (ok && GC_CUR === targetGroup) openGroupCfg(targetGroup);
-    });
-  });
-  $$('.gc-str-sel', box).forEach(function(sel) {
-    sel.addEventListener('change', async function() {
-      var targetGroup = GC_CUR;
       var key = sel.dataset.key;
-      var v = sel.value;
-      var ok = v === ''
-        ? await postOrToast('group_config/delete', { group_id: targetGroup, key: key }, '已恢复继承', '恢复继承失败')
-        : await postOrToast('group_config/set', { group_id: targetGroup, key: key, value: v }, '已保存', '保存失败');
-      // 保存失败也重新渲染：下拉框已经显示成新值，不刷新会与服务端实际状态不一致
-      if (GC_CUR === targetGroup) openGroupCfg(targetGroup);
+      var value = sel.value;
+      var protectedKey = key === 'ai_relay_mode_enabled' || key === 'ai_relay_zero_guard_enabled';
+      var other = allItems.find(function(item) { return item.key !== key && ['ai_relay_mode_enabled', 'ai_relay_zero_guard_enabled'].includes(item.key); });
+      var enablingRelay = protectedKey && (value === 'on' || (value === 'inherit' && aiRelayBool(other?.effective_value)));
+      if (enablingRelay && (!aiRelayRiskReady() || !aiRelayBool(CONFIG.ai_relay_mode_enabled) || !await requestAiRelayRisk())) {
+        renderGroupCfgItems(items, box, allItems);
+        return;
+      }
+      if (!sel.isConnected) return;
+      await save(key, value === 'inherit' || value === '' ? null : sel.dataset.type === 'bool' ? value === 'on' : value);
     });
   });
-  $$('.gc-text-save', box).forEach(function(b) {
-    b.addEventListener('click', async function() {
-      var targetGroup = GC_CUR;
-      var key = b.dataset.key;
-      var inp = box.querySelector('.gc-text[data-key="' + cssAttr(key) + '"]');
-      var v = (inp && inp.value || '').trim();
-      // An explicit empty join prompt means "use the built-in standard for
-      // this group". The separate inherit button deletes the override.
+  $$('.gc-int-save, .gc-text-save, .gc-int-clear, .gc-text-clear', box).forEach(function(button) {
+    button.addEventListener('click', function() {
+      var key = button.dataset.key;
+      var field = box.querySelector('input[data-key="' + cssAttr(key) + '"],textarea[data-key="' + cssAttr(key) + '"]');
+      var value = field.value.trim();
       var allowExplicitEmpty = key === 'join_llm_custom_prompt';
-      var ok = v === '' && !allowExplicitEmpty
-        ? await postOrToast('group_config/delete', { group_id: targetGroup, key: key }, '已恢复继承', '恢复继承失败')
-        : await postOrToast('group_config/set', { group_id: targetGroup, key: key, value: v }, '已保存', '保存失败');
-      if (ok && GC_CUR === targetGroup) openGroupCfg(targetGroup);
-    });
-  });
-  $$('.gc-text-clear', box).forEach(function(b) {
-    b.addEventListener('click', async function() {
-      var targetGroup = GC_CUR;
-      var ok = await postOrToast('group_config/delete', { group_id: targetGroup, key: b.dataset.key }, '已恢复继承', '恢复继承失败');
-      if (ok && GC_CUR === targetGroup) openGroupCfg(targetGroup);
-    });
-  });
-  $$('.gc-int-clear', box).forEach(function(b) {
-    b.addEventListener('click', async function() {
-      var targetGroup = GC_CUR;
-      var ok = await postOrToast('group_config/delete', { group_id: targetGroup, key: b.dataset.key }, '已恢复继承', '恢复继承失败');
-      if (ok && GC_CUR === targetGroup) openGroupCfg(targetGroup);
+      if (button.matches('.gc-int-clear, .gc-text-clear') || (!value && !allowExplicitEmpty)) value = null;
+      if (value !== null && field.dataset.type === 'int' && !/^-?\d+$/.test(value)) {
+        renderGroupCfgItems(items, box, allItems);
+        $('#gcSaveStatus').textContent = '保存失败：请输入整数。';
+        return;
+      }
+      void save(key, value);
     });
   });
 }
 
 async function init() {
   initTabs();
+  var initialGroup = new URLSearchParams(location.search).get('group_id');
+  if (initialGroup) openGroupCfg(initialGroup);
   if (!REBUILD_STATUS_TIMER) {
     REBUILD_STATUS_TIMER = setInterval(function() {
       var active = $('#tab-rules');
@@ -4285,7 +4085,8 @@ async function init() {
 
   // v2.4.0 新增功能的事件绑定（防御式，元素不存在则跳过）
   var bindClick = function(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-  bindClick('btnRefreshAll', loadOverview);
+  bindClick('btnRefreshAll', function() { loadOverview(); if (GC_CUR) openGroupCfg(GC_CUR); });
+  loadGroupCfgGroups();
   bindClick('btnRefreshTodayStats', loadOverview);
   bindClick('btnRefreshGroups', function() { loadGroups(true); });
   bindClick('btnRefreshUsers', loadUsers);
@@ -4296,46 +4097,6 @@ async function init() {
   bindClick('btnRefreshJoin', loadJoinRules);
   bindClick('btnSaveJoinRule', saveJoinRule);
   bindClick('btnRefreshPerms', function() { loadSuperAdmins(); loadGrants(); loadBlocks(); });
-  bindClick('btnAddSuperAdmin', async function() {
-    var gids = ($('#saGroup').value || '').split(/[\s,，]+/).filter(Boolean);
-    var uids = ($('#saUser').value || '').split(/[\s,，]+/).filter(Boolean);
-    if (!gids.length || !uids.length) { toast('请填群号和QQ（可多个，逗号分隔）', 'error'); return; }
-    var n = 0;
-    var fail = 0;
-    for (var i = 0; i < gids.length; i++) {
-      for (var j = 0; j < uids.length; j++) {
-        var r = await safePost('super_admin/add', { group_id: gids[i], user_id: uids[j] });
-        if (apiCallFailed(r)) fail++;
-        else n++;
-      }
-    }
-    if (n) toast('已添加 ' + n + ' 条群超管' + (fail ? '，失败 ' + fail + ' 条' : ''), 'success');
-    else toast('添加群超管失败', 'error');
-    if (n) loadSuperAdmins();
-  });
-  bindClick('btnSaveGrant', async function() {
-    var g = $('#agGroup').value.trim();
-    if (!g) { toast('请填群号', 'error'); return; }
-    var ok = await postOrToast('admin_grant/save', { group_id: g, grant_owner: $('#agOwner').checked, grant_admin: $('#agAdmin').checked, enabled: true }, '已保存（需在设置开启总开关）', '保存授权失败');
-    if (ok) loadGrants();
-  });
-  bindClick('btnAddBlock', async function() {
-    var gids = ($('#abGroup').value || '').split(/[\s,，]+/).filter(Boolean);
-    var uids = ($('#abUser').value || '').split(/[\s,，]+/).filter(Boolean);
-    if (!gids.length || !uids.length) { toast('请填群号和QQ（可多个，逗号分隔）', 'error'); return; }
-    var n = 0;
-    var fail = 0;
-    for (var i = 0; i < gids.length; i++) {
-      for (var j = 0; j < uids.length; j++) {
-        var r = await safePost('admin_block/add', { group_id: gids[i], user_id: uids[j] });
-        if (apiCallFailed(r)) fail++;
-        else n++;
-      }
-    }
-    if (n) toast('已移除 ' + n + ' 条群管bot权限' + (fail ? '，失败 ' + fail + ' 条' : ''), 'success');
-    else toast('移除群管bot权限失败', 'error');
-    if (n) loadBlocks();
-  });
   bindClick('btnRefreshTasks', function() { loadAppeals(); loadUnbans(); });
   bindClick('btnRefreshCardMon', loadCardMonitor);
   bindClick('btnCardRecFilter', loadCardRecords);
@@ -4368,11 +4129,6 @@ async function init() {
     var g = ($('#gcManualGroup').value || '').trim();
     if (!g) { toast('请输入群号', 'error'); return; }
     openGroupCfg(g);
-  });
-  bindClick('gcClearAll', async function() {
-    if (!GC_CUR) return;
-    var ok = await postOrToast('group_config/clear', { group_id: GC_CUR }, '已清空该群配置', '清空群配置失败');
-    if (ok) { openGroupCfg(GC_CUR); loadGroupCfgGroups(); }
   });
   var gcSearch = document.getElementById('gcGroupSearch');
   if (gcSearch) gcSearch.addEventListener('input', function() {
@@ -4450,13 +4206,7 @@ async function init() {
     if (CURRENT_MEMBERS.length) renderMembers(CURRENT_MEMBERS);
   });
 
-  bindClick('btnAddAdmin', async function() {
-    var vals = ($('#adminInput').value || '').split(/[\s,，]+/).filter(Boolean);
-    if (!vals.length) return;
-    var ok = await postManyOrToast(vals, 'admin/add', 'user_id', '已添加管理员', '添加管理员失败');
-    $('#adminInput').value = '';
-    if (ok) loadAdmins();
-  });
+
 
   bindClick('btnBatchDelete', async function() {
     var ids = $$('.ck:checked').map(function(ck) { return ck.dataset.uid; });
@@ -4535,7 +4285,6 @@ async function init() {
   if (statusText) statusText.textContent = '已连接';
 
   loadOverview();
-  loadAdmins();
 }
 
 (async function() {

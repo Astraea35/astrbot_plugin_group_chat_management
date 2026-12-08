@@ -4,6 +4,19 @@
 
 基于 [zhaisir 的 QQ群智能守护者](https://github.com/zcj-ui/astrbot_plugin_group_guardian) v2.8.11，并整合 Zhalslar 的 QQAdmin v3.4.2。保留两者的作者署名和许可证，合并版本按 GPL-3.0 发布，原 MIT 部分的授权见 `LICENSES/GroupGuardian-MIT.txt`。本项目为独立维护版本，Group Guardian 的原始基线提交为 `569f6bb1a0dd0bc77f2085ba8be9bdac72be3de5`。
 
+## 扩展页与配置归属
+
+| 入口 | 字段与用途 | 写入接口 |
+| --- | --- | --- |
+| 审核与处置 → 审核概览 | 消息审核总开关、AI 消息审核、全量 AI 审核、管理员豁免、禁言时长和最低入群等级。其他可覆盖字段含审核提示词、防刷屏、申诉和解禁。 | `group_config/set`、`group_config/delete`。实际值和来源从 `group_config` 读回。 |
+| 审核与处置 → 入群审核 | 群专属或默认规则、启用状态、通过词、拒绝词、默认动作和拒绝理由。入群开关和模式也可在审核概览按群覆盖。 | `join_rules/save`、`join_rules/delete`。开关、默认动作及拒绝理由由服务端合并按群覆盖、SQLite 规则及实例默认。 |
+| 审核与处置 → 词库 | 审核词库及规则。 | `lexicon/keywords/*`、`rules/*`。 |
+| 群务权限 | 群主和管理员的操作授权、群超管、群权限黑名单、插件管理员名单。 | `admin_grant/*`、`super_admin/*`、`admin_block/*`、`admin/*`。 |
+| 群务权限 → 群务表单 | 群模板继承、欢迎和退群通知、普通入群相关通知、随机及投票禁言、群务命令权限。 | `settings/group`、`settings/group/reset`。 |
+| AstrBot 插件齿轮 | 实例默认值。审核概览显示默认值供对照。 | AstrBot 插件配置。 |
+
+管理员豁免属于消息内容审核。开启时沿用插件现有的管理员判定。群务权限页的群角色结果只反映角色授权，群超管及个人名单另有优先级。
+
 ## 安装
 
 要求 AstrBot >= 4.24.2，支持 OneBot / aiocqhttp、QQ 官方机器人（WebSocket / Webhook）。处罚操作需要机器人拥有目标群的管理员权限，并已获对应官方 API 权限。

@@ -19,7 +19,12 @@ export function createApi(bridge) {
         ? response.data
         : response;
     }
-    return response;
+    if (response?.status === "error") {
+      throw new Error(response.message || "请求失败");
+    }
+    return response?.status === "success" && "data" in response
+      ? response.data
+      : response;
   }
 
   async function safeGet(endpoint, params) {
